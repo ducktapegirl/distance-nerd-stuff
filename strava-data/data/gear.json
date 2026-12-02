@@ -69,5 +69,20 @@
     "model_name": "DS Trainer",
     "description": null,
     "notification_distance": 0
+  },
+  "b19065999": {
+    "id": "b19065999",
+    "primary": false,
+    "name": "Robyn",
+    "nickname": "Robyn",
+    "resource_state": 3,
+    "retired": false,
+    "distance": 14400,
+    "converted_distance": 8.9,
+    "brand_name": "Specialized",
+    "model_name": "Diverge",
+    "frame_type": 5,
+    "description": null,
+    "weight": 12.0
   }
 }
