@@ -16,6 +16,7 @@ from datetime import date, datetime, timedelta
 
 from nerd_common.format import maybe_float as mf
 from nerd_common.segments import drop_excluded
+from nerd_common.sports import canonicalize
 
 from .config import (
     ACT_CSV, ATHLETE_JSON, BIKE_TYPES, GEAR_JSON, KM_TO_MI, M_TO_FT,
@@ -58,8 +59,12 @@ def _read_runlog():
 
 
 def load():
-    """Load everything the cards need, once, into one bundle."""
-    acts = _read_csv(ACT_CSV)
+    """Load everything the cards need, once, into one bundle.
+
+    Aliased sport types are folded here (nerd_common.sports): every card's
+    ``sport_type`` is the canonical sport, ``sport_type_raw`` Strava's own, so a
+    gravel ride is a bike everywhere and still named "gravel" where it's named."""
+    acts = canonicalize(_read_csv(ACT_CSV))
     for r in acts:
         r["_dt"] = datetime.strptime(r["start_date_local"], "%Y-%m-%d %H:%M:%S")
         r["_date"] = r["_dt"].date()
@@ -69,7 +74,8 @@ def load():
 
     # Excluded segments (nerd_common.segments) never reach a card.
     segs = drop_excluded(_read_csv(SEG_CSV)) if os.path.exists(SEG_CSV) else []
-    efforts = drop_excluded(_read_csv(SEG_EFF_CSV)) if os.path.exists(SEG_EFF_CSV) else []
+    efforts = (canonicalize(drop_excluded(_read_csv(SEG_EFF_CSV)))
+               if os.path.exists(SEG_EFF_CSV) else [])
     runlog = _read_runlog()
 
     with open(GEAR_JSON, encoding="utf-8") as f:
@@ -678,7 +684,7 @@ def segment_of_month(efforts, segs, asof, days=30):
 # Ride". A hall of fame of those would be a hall of fame of nothing.
 DEFAULT_NAME = re.compile(
     r"^(Morning|Afternoon|Lunch|Evening|Night)\s+"
-    r"(Run|Ride|Mountain Bike Ride|Pickleball|Weight Training|Rock Climb|Hike|"
+    r"(Run|Ride|Mountain Bike Ride|Gravel Ride|Pickleball|Weight Training|Rock Climb|Hike|"
     r"Walk|Workout|.*Ski|Ice Skate|Snowboard|Pilates)$")
 
 _PUNCT = re.compile(r"[!?,'\"]")

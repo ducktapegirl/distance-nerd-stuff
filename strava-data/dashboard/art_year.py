@@ -23,6 +23,7 @@ from collections import defaultdict
 from datetime import date, datetime
 
 from nerd_common.geometry import path, set_streams_dir, simplify, track
+from nerd_common.sports import canonicalize, sport_label
 
 from .config import DATA_DIR, STREAMS_DIR
 
@@ -103,7 +104,7 @@ def load(year=None):
     with open(os.path.join(DATA_DIR, "activities.csv"), encoding="utf-8-sig") as f:
         rows = [r for r in csv.DictReader(f)
                 if year is None or r["start_date_local"].startswith(str(year))]
-    return prepare(rows)
+    return prepare(canonicalize(rows))
 
 
 def load_tracks(acts):
@@ -541,7 +542,7 @@ def art_fragment(rows):
                 "yr": y, "y": a["dt"].timetuple().tm_yday - 1,
                 "mi": round(a["km"] * 0.621371, 2), "t": round(a["min"], 1),
                 "ft": round(float(a.get("total_elevation_gain_m") or 0) * 3.28084),
-                "f": a["fam"], "sp": a["sport_type"],
+                "f": a["fam"], "sp": sport_label(a),
             }
 
     layers = "\n".join(year_layer(years[y], tracks, y, scale) for y in sorted(years))

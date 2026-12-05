@@ -13,7 +13,7 @@ Unlike the cards, this is a page for a person in a browser: it follows the
 site's light/dark control (``nerd_common.theme_ui``, the shared ``dns-theme``
 key) and uses system fonts, so it still loads with no CDN at all.
 """
-
+from nerd_common.sports import sport_label
 from nerd_common.theme_ui import (THEME_INIT_JS, THEME_TOGGLE_CSS, THEME_TOGGLE_HTML,
                                   THEME_TOGGLE_JS)
 from nerd_common.tokens import (ACCENT, ACCENT_DIM, BG_BASE, BG_GLASS, BORDER_SUBTLE,
@@ -45,7 +45,7 @@ def _meta(a):
     parts = [esc(a["name"]), F.day(a["_date"], "%d %b %Y")]
     if a["_mi"] >= 0.5:
         parts.append(f"{a['_mi']:.1f} mi")
-    parts.append(esc(F.sport(a["sport_type"])))
+    parts.append(esc(F.sport(sport_label(a))))
     return " · ".join(parts)
 
 

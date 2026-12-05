@@ -59,7 +59,9 @@ Charts are built with dark-theme defaults and restyled at runtime by `applyChart
 (page JS, CSS-variable driven) — **every chart must be legible in BOTH light and dark mode**,
 so any text/grid/pill color a chart introduces must be covered by `applyChartTheme()`.
 Hover-only; no cross-chart sync. Data: `strava-data/data/activities.csv` only. Runs =
-`Run`+`TrailRun` (teal), MTB = `MountainBikeRide` (amber).
+`Run`+`TrailRun` (teal), MTB = `MountainBikeRide` (amber). `GravelRide` counts as MTB in every
+view: the loader folds it through `nerd_common/sports.py:SPORT_ALIASES` and keeps Strava's value in
+`sport_type_raw`, which the detail panel, search and hovers show.
 
 ### Display units (global policy — applies to every view)
 Data files stay metric; convert at display time only. All displayed text (axis titles, ticks,

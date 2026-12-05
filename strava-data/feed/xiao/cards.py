@@ -21,6 +21,7 @@ survives here only as a 2x6 mockup for the owner to reinstate or not.
 from datetime import date, datetime, timezone
 
 from nerd_common.format import mmss
+from nerd_common.sports import sport_label
 
 from .. import fmt as F
 from .. import geo, journey
@@ -306,7 +307,7 @@ def latest(b, o, pal=DEFAULT, demo=False):
     # The name rides in the masthead: on the Sticky the title carried it, and
     # here there is no other line to spare.
     c = _mk("latest", f"Last out — {a['name']}",
-            f"{mi:.1f} mi of {F.sport_activity(a['sport_type'])} in "
+            f"{mi:.1f} mi of {F.sport_activity(sport_label(a))} in "
             f"{int(moving // 60)}h {int(moving % 60):02d}m with {ft:,.0f} ft of climbing, "
             f"on {F.day(a['_date'])}.", a["name"], b, pal)
     L.route(c, r["path"], r["w"], r["h"], (PAD, L.BODY_TOP, 92, L.BODY_H), pal=pal,
