@@ -7,17 +7,24 @@ from datetime import datetime, timedelta
 from nerd_common.format import fmt_pace, mmss
 from nerd_common.format import maybe_float as mf
 from nerd_common.segments import drop_excluded
+from nerd_common.sports import canonical_sport_list, canonicalize
 
 from .config import ACT_CSV, KM_TO_MI, M_TO_FT, SEG_CSV, SEG_EFF_CSV
 
 
 def load_activities():
+    """Activity rows with aliased sport types folded (nerd_common.sports):
+    ``sport_type`` is the canonical sport, ``sport_type_raw`` Strava's own."""
     with open(ACT_CSV, encoding="utf-8-sig") as f:
-        return list(csv.DictReader(f))
+        return canonicalize(list(csv.DictReader(f)))
 
 def load_segments():
     with open(SEG_CSV, encoding="utf-8-sig") as f:
-        return drop_excluded(csv.DictReader(f))
+        rows = drop_excluded(csv.DictReader(f))
+    for r in rows:
+        r["sport_types_raw"] = r.get("sport_types", "")
+        r["sport_types"] = canonical_sport_list(r["sport_types_raw"])
+    return rows
 
 def sport_category(sport_type):
     if sport_type in ("Run", "TrailRun"):  return "Running"
@@ -42,7 +49,7 @@ def load_segment_efforts():
     if not os.path.exists(SEG_EFF_CSV):
         return []
     with open(SEG_EFF_CSV, encoding="utf-8-sig") as f:
-        return drop_excluded(csv.DictReader(f))
+        return canonicalize(drop_excluded(csv.DictReader(f)))
 
 def activity_dict(rows):
     """Return activities keyed by string ID."""

@@ -78,6 +78,7 @@ SPORT_ACTIVITY = {
     "Hike": "hiking",
     "Ride": "riding",
     "MountainBikeRide": "mountain biking",
+    "GravelRide": "gravel riding",
     "EBikeRide": "e-biking",
     "RockClimbing": "rock climbing",
     "WeightTraining": "weight training",

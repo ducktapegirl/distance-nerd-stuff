@@ -502,6 +502,7 @@ the Art sections of `Project Docs/Specs/strava-data/dashboard-spec.md` and
 - Any color introduced in a chart must be covered by `applyChartTheme()` so both themes work.
 - `Project Docs/Specs/strava-data/dashboard-spec.md` is the source of truth for what views exist and their build recipes.
 - **Excluded segments** live in one list, `nerd_common/segments.py:EXCLUDED_SEGMENTS`, and are dropped at load time by `analyze_segments.py`, `dashboard/data.py` and `feed/metrics.py` — the raw CSVs keep every effort. Read segment CSVs only through those loaders; `strava-data/qa.py` fails if an excluded name reaches a built page.
+- **Sport aliases** live in one map, `nerd_common/sports.py:SPORT_ALIASES` (today `GravelRide` → `MountainBikeRide`). Every loader (`dashboard/data.py`, `feed/metrics.py`, `landing/data.py`, `art_year.load`) runs `canonicalize(rows)`, so `sport_type` is the canonical sport that every comparison, family map and color reads, and `sport_type_raw` keeps Strava's own value. Anything that *names* one activity's sport (detail panel, search, hovers, day rows, haiku tag) reads `sport_label(row)` so the label survives for a later gravel-only view. Fold a new type by adding it to that map — never to a `BIKE_TYPES`/`FAMILY` list.
 - **Never pin data-derived counts** (activities, trips, miles, points) in code or docs as something to check against. Every fetch moves them, so a pin is only noise. The build computes and prints them. Hardcoded copy that *claims* a fact about the data (a "Northernmost · 49.3°N" badge, the Peaks record book) is checked against the CSV by `strava-data/qa.py`, which fails only when the claim stops being true.
 
 **Display units policy** (never deviate without updating the spec):
@@ -510,7 +511,7 @@ the Art sections of `Project Docs/Specs/strava-data/dashboard-spec.md` and
 - Temperature: **°F**. Never °C.
 - Data files stay metric; convert at display time only.
 
-Sport types in data: `Running`, `TrailRun` (both teal `#2dd4bf`), `MountainBikeRide` (amber `#f59e0b`).
+Sport types in data: `Running`, `TrailRun` (both teal `#2dd4bf`), `MountainBikeRide` (amber `#f59e0b`). `GravelRide` is analyzed as `MountainBikeRide` (see “Sport aliases” above).
 
 ## Source-of-truth split (avoid merge conflicts)
 

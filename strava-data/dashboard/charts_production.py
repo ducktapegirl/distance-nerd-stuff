@@ -8,6 +8,8 @@ from html import escape as html_escape
 
 import plotly.graph_objects as go
 
+from nerd_common.sports import sport_label as _sport_label
+
 from .config import (
     BG_GLASS, BORDER_SUBTLE, FASTER, GRID, HIKE_COLOR,
     KM_TO_MI, M_TO_FT, NEUTRAL, PLOT_FONT_FAMILY,
@@ -306,7 +308,10 @@ def chart_heartrate(rows):
         by_cat[cat]["x"].append(ds)
         by_cat[cat]["y"].append(hr)
         by_cat[cat]["ids"].append(r["id"])
-        sport_label = r["sport_type"] if cat == "Other" else SPORT_DISPLAY[cat]
+        raw = _sport_label(r)
+        sport_label = raw if cat == "Other" else SPORT_DISPLAY[cat]
+        if raw != r["sport_type"]:          # an aliased type keeps its own name
+            sport_label += f" · {raw}"
         by_cat[cat]["text"].append(
             f"{r['name']}<br>{ds}<br>HR: {hr:.0f} bpm<br>{sport_label}"
         )
@@ -504,7 +509,7 @@ def chart_segment_prs(segs):
             for tr in trends
         ]
         texts = [
-            f"{s['segment_name']}<br>PR: {fmt_seg_time(bt)}<br>Efforts: {c}<br>Trend: {tr:+.1f}s<br>Sport: {s.get('sport_types','')}"
+            f"{s['segment_name']}<br>PR: {fmt_seg_time(bt)}<br>Efforts: {c}<br>Trend: {tr:+.1f}s<br>Sport: {s.get('sport_types_raw') or s.get('sport_types','')}"
             for s, bt, c, tr in zip(subset, times, counts, trends)
         ]
         fig.add_trace(go.Bar(
@@ -768,7 +773,7 @@ def _seg_effort_points(seg_efforts, act_by_id, tort_map,
 
         tort = tort_map.get(sid)
 
-        parts = [f"{name}", f"{ds}", f"{sport}", f"Pace: {pace_label}"]
+        parts = [f"{name}", f"{ds}", _sport_label(act), f"Pace: {pace_label}"]
         if grade is not None:
             parts.append(f"Grade: {grade:.1f}%")
         if hr:

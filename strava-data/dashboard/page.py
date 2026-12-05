@@ -21,6 +21,7 @@ from .charts_production import (
     chart_segment_prs, chart_volume,
 )
 from .config import KM_TO_MI, MAPLIBRE_CDN, MTB_EMOJI, M_TO_FT, PLOTLY_CDN, RUN_EMOJI
+from nerd_common.sports import sport_label
 from .data import (
     activity_dict, activity_records, fmt_pace, fmt_time, load_segment_efforts, mf,
     sport_category,
@@ -72,7 +73,8 @@ def _activity_detail_json(rows):
             "id":      str(r["id"]),  # so renderActivity can look up GEO_DATA
             "name":    r["name"],
             "date":    r["start_date_local"][:10],
-            "sport":   r["sport_type"],
+            "sport":   r["sport_type"],      # canonical: drives colors
+            "label":   sport_label(r),       # Strava's own type: shown as text
             "dist_mi": round(km * KM_TO_MI, 2),
             "hr":      round(hr) if hr else None,
             "elev_ft": round(elev),

@@ -9,6 +9,7 @@ import csv
 import os
 
 from nerd_common.geometry import set_streams_dir, track
+from nerd_common.sports import canonicalize
 
 from .config import ACTIVITIES_CSV, RUNNING_LOG_CSV, STREAMS_DIR
 
@@ -84,7 +85,9 @@ def load_strava():
     the grid ranks candidates on the *shape* of their bounding box, so the
     selection cannot be made before the geometry is in hand.
     """
-    rows = _rows(ACTIVITIES_CSV, "utf-8")
+    # Aliased sport types (a gravel ride) fold into their sport here, so the
+    # tile colors them by family and the "N sports" line does not count them twice.
+    rows = canonicalize(_rows(ACTIVITIES_CSV, "utf-8"))
     if not rows:
         return {"rows": [], "tracks": {}, "stats": []}
 

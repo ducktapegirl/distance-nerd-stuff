@@ -12,6 +12,8 @@ from collections import Counter
 
 import numpy as np
 
+from nerd_common.sports import sport_label as _sport_label
+
 from .config import KM_TO_MI, MAPTILER_KEY, STREAMS_DIR
 from .data import load_segment_efforts, load_segments, mf
 
@@ -1851,11 +1853,13 @@ _PROVINCES = {"BC", "AB", "SK", "MB", "ON", "QC"}
 _MONTHS = ["", "Jan", "Feb", "Mar", "Apr", "May", "Jun",
            "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 
-# Sport -> passport tag word. Unknowns fall back to a lowercased sport type.
+# Sport -> passport tag word, keyed by Strava's own type (sport_type_raw), so a
+# gravel ride says "gravel" here though it counts as mtb everywhere else.
+# Unknowns fall back to a lowercased sport type.
 _SPORT_TAG = {
     "Run": "run", "TrailRun": "trail run", "Walk": "walk", "Hike": "hike",
     "NordicSki": "nordic ski", "AlpineSki": "alpine ski", "Snowboard": "snowboard",
-    "Ride": "ride", "EBikeRide": "e-bike", "MountainBikeRide": "mtb",
+    "Ride": "ride", "EBikeRide": "e-bike", "MountainBikeRide": "mtb", "GravelRide": "gravel",
     "StandUpPaddling": "SUP", "IceSkate": "skate", "Pickleball": "pickleball",
 }
 
@@ -2193,7 +2197,7 @@ def _passport_data(rows):
             featured.append({
                 "slot": slot, "region": spec["region"], "caption": spec["caption"],
                 "dates": _date_span(d0, d1),
-                "tags": _sport_tags([r.get("sport_type") for _, _, r in c]),
+                "tags": _sport_tags([_sport_label(r) for _, _, r in c]),
                 "badge": spec["badge"]})
             break
 
@@ -2236,7 +2240,7 @@ def _passport_data(rows):
             featured.append({
                 "slot": slot, "region": "", "caption": sigact.get("name") or "",
                 "dates": _date_span(d0, d1),
-                "tags": _sport_tags([r.get("sport_type") for _, _, r in c]),
+                "tags": _sport_tags([_sport_label(r) for _, _, r in c]),
                 "badge": None})
 
     n_states, n_prov = _states_provinces(rows)

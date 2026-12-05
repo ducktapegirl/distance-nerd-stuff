@@ -890,7 +890,7 @@ function renderActivity(a) {{
     }}).join('') + '</div>';
   }}
   html += '<div class="d-name">' + esc(a.name) + '</div>';
-  html += '<div class="d-date">' + a.date + ' · ' + esc(a.sport) + '</div>';
+  html += '<div class="d-date">' + a.date + ' · ' + esc(a.label || a.sport) + '</div>';
   html += '<div class="d-stats">';
   html += '<div class="d-stat"><div class="d-stat-val">' + a.dist_mi.toFixed(1) + '</div><div class="d-stat-lbl">mi</div></div>';
   if (a.hr)      html += '<div class="d-stat"><div class="d-stat-val">' + a.hr + '</div><div class="d-stat-lbl">avg bpm</div></div>';
@@ -1240,7 +1240,7 @@ function toggleHeatSun(view, btn) {{
       + ' · ' + d + (d === 1 ? ' day' : ' days');
 
     list.innerHTML = hits.map(function(a) {{
-      var metaParts = [esc(a.sport)];
+      var metaParts = [esc(a.label || a.sport)];
       if (a.dist_mi > 0) metaParts.push(a.dist_mi.toFixed(1) + ' mi');
       if (a.pace) metaParts.push(esc(a.pace));
       var descHtml = a.desc
