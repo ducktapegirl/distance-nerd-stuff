@@ -133,8 +133,10 @@ def two_up(c, left, right, delta=None):
             c.add(S.text(x, 306, stx, sts, anchor="middle", fill=DARK))
     c.add(S.line(CX, 140, CX, 330, stroke=LIGHT, sw=3))
     if delta:
-        dt, ds = S.fit_text(str(delta).upper(), 28, 240, tracking=2)
-        w = len(dt) * ds * 0.62 + 28
+        # The pill has its row to itself; 240 was sized by the old caps
+        # estimate and cut "MILES, BY HOME" once widths were measured for real.
+        dt, ds = S.fit_text(str(delta).upper(), 28, 400, tracking=2)
+        w = S.text_width(dt, ds, tracking=2) + 28
         c.add(S.rect(CX - w / 2, 352, w, 42, fill=BLACK),
               S.text(CX, 382, dt, ds, "bold", anchor="middle", fill=WHITE, tracking=2))
     return c
