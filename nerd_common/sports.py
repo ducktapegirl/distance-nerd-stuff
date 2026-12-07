@@ -17,6 +17,7 @@ nothing outside this module compares ``sport_type`` to a literal
 - ``ANY_BIKE``  — the e-paper feed's ``is_bike`` and bike glyph, the Places
   views' bike bucket
 - ``PLACES_RUN``, ``SNOW``, ``FOOT`` — the Places buckets and the walker glyph
+- ``COURT``     — the e-paper latest card's "on court" label for a spot session
 - ``ART_FAMILY`` — the five-color palette of the Art views and the landing tile
 
 The surfaces disagree on purpose about plain ``Ride`` (a bike in the feed and
@@ -66,6 +67,7 @@ ANY_BIKE   = frozenset({"mtb", "ride", "ebike"})
 PLACES_RUN = RUNNING | {"walk"}
 SNOW       = frozenset({"alpine", "snowboard", "nordic"})
 FOOT       = frozenset({"hike", "walk"})
+COURT      = frozenset({"pickleball"})   # the latest card says "on court", not "total"
 
 # Family -> one of the five palette families the Art views and landing tile color by.
 ART_FAMILY = {

@@ -29,6 +29,7 @@ from .. import geo, journey
 from .. import metrics as M
 from .. import places as P
 from ..cards import ROTATION as STICKY_ROTATION
+from ..cards import LATEST_RECIPE, session_numbers
 from . import layouts as L
 from . import svg as S
 from ..config import KM_TO_MI
@@ -283,7 +284,7 @@ def hours(b, o, pal=DEFAULT):
 
 # ══ A · Right now ════════════════════════════════════════════════════════════
 
-@card(3, "A", "newest activity: its GPS stream over its own numbers")
+@card(3, "A", LATEST_RECIPE)
 def latest(b, o, pal=DEFAULT, demo=False):
     """``demo`` is for the sheet only: when the newest activity has no GPS
     stream yet the card is absent, and a mockup pair of two empty proofs
@@ -297,7 +298,16 @@ def latest(b, o, pal=DEFAULT, demo=False):
             if r:
                 break
     if not r:
-        return None
+        # No route (no GPS, or a court-sized spot): the session card. Two by
+        # two, because four across leaves "on court" no room at the 14 px floor.
+        n = session_numbers(a)
+        c = _mk("latest", f"Last out — {a['name']}",
+                f"{n['words']}, on {F.day(a['_date'])}.", a["name"], b, pal)
+        L.stat_row(c, [(n["time"], n["time_label"]), (n["kcal"], "kcal")],
+                   y=54, size=26, pal=pal)
+        L.stat_row(c, [n["third"], (n["hr"], "avg bpm")],
+                   y=96, size=26, pal=pal)
+        return c
     mi, ft = a["_mi"], a["_ft"]
     moving = M.mf(a["moving_time_min"]) or 0.0
     hr = M.mf(a["average_heartrate"])
