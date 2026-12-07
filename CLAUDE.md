@@ -174,7 +174,7 @@ rather than only the 48 drawn because the grid ranks candidates on the *shape* o
 box, so the selection can't be made before the geometry is in hand.
 
 The geometry helpers live in **`nerd_common/geometry.py`** — `track()`, `altitude()`,
-`simplify()`, `thin()`, `fit()`, `path()`, `bbox()`, `rotate()`, plus `FAMILY` / `COLOR`. There used
+`simplify()`, `thin()`, `fit()`, `path()`, `bbox()`, `rotate()`, plus `COLOR` (keyed by the palette family that `nerd_common/sports.py:art_family` assigns). There used
 to be a `landing/geometry.py` that *copied* the projection from `art_year.py`; when the Art views
 arrived and made a fourth consumer, it was promoted into `nerd_common` (the designated shared
 package, which every build already imports) and both copies retired. `poster_40for40.py` still
@@ -502,7 +502,10 @@ the Art sections of `Project Docs/Specs/strava-data/dashboard-spec.md` and
 - Any color introduced in a chart must be covered by `applyChartTheme()` so both themes work.
 - `Project Docs/Specs/strava-data/dashboard-spec.md` is the source of truth for what views exist and their build recipes.
 - **Excluded segments** live in one list, `nerd_common/segments.py:EXCLUDED_SEGMENTS`, and are dropped at load time by `analyze_segments.py`, `dashboard/data.py` and `feed/metrics.py` — the raw CSVs keep every effort. Read segment CSVs only through those loaders; `strava-data/qa.py` fails if an excluded name reaches a built page.
-- **Sport aliases** live in one map, `nerd_common/sports.py:SPORT_ALIASES` (today `GravelRide` → `MountainBikeRide`). Every loader (`dashboard/data.py`, `feed/metrics.py`, `landing/data.py`, `art_year.load`) runs `canonicalize(rows)`, so `sport_type` is the canonical sport that every comparison, family map and color reads, and `sport_type_raw` keeps Strava's own value. Anything that *names* one activity's sport (detail panel, search, hovers, day rows, haiku tag) reads `sport_label(row)` so the label survives for a later gravel-only view. Fold a new type by adding it to that map — never to a `BIKE_TYPES`/`FAMILY` list.
+- **Sport families** live in one table, `nerd_common/sports.py:FAMILY` (Strava `sport_type` → family; `GravelRide` is in `mtb` with `MountainBikeRide`). `sport_type` is **never modified** — it stays exactly as in the CSV. Grouping goes through `family_of(row)` and the named groups there (`RUNNING`, `MTB`, `ANY_BIKE`, `PLACES_RUN`, `SNOW`, `FOOT`, `ART_FAMILY`); display goes through `sport_name(row["sport_type"])` ("Gravel ride", "Mountain bike ride"). Classify a new Strava type by adding one `FAMILY` row; change what a surface counts by editing its group — never write a sport-type tuple or `== "MountainBikeRide"` anywhere else. `strava-data/qa.py` lints for exactly that and fails if a raw enum reaches a label. Strava's coarser `type` column is deliberately unused. How plain `Ride` and gravel should eventually be grouped is open: [`Project Docs/Plans/strava-data/ride-classification-future-work.md`](Project%20Docs/Plans/strava-data/ride-classification-future-work.md).
+- **Known and deliberately left alone — don't fix or flag these:**
+  - Card 20 (`split`)'s RSS sentence says "running and mountain biking are almost exactly level". It is hand-written copy that no check verifies against the data; leave it.
+  - `strava-data/tools/poster_40for40.py` keeps its own sport families and labels (no `GravelRide`, and it ignores `nerd_common/sports.py`). It is a standalone 2025 print tool; leave it.
 - **Never pin data-derived counts** (activities, trips, miles, points) in code or docs as something to check against. Every fetch moves them, so a pin is only noise. The build computes and prints them. Hardcoded copy that *claims* a fact about the data (a "Northernmost · 49.3°N" badge, the Peaks record book) is checked against the CSV by `strava-data/qa.py`, which fails only when the claim stops being true.
 
 **Display units policy** (never deviate without updating the spec):
@@ -511,7 +514,7 @@ the Art sections of `Project Docs/Specs/strava-data/dashboard-spec.md` and
 - Temperature: **°F**. Never °C.
 - Data files stay metric; convert at display time only.
 
-Sport types in data: `Running`, `TrailRun` (both teal `#2dd4bf`), `MountainBikeRide` (amber `#f59e0b`). `GravelRide` is analyzed as `MountainBikeRide` (see “Sport aliases” above).
+Sport types in data: `Running`, `TrailRun` (both teal `#2dd4bf`), `MountainBikeRide` (amber `#f59e0b`). `GravelRide` is in the `mtb` family, so it is analyzed and colored as mountain biking (see “Sport families” above).
 
 ## Source-of-truth split (avoid merge conflicts)
 

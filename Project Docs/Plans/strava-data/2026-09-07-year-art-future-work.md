@@ -24,8 +24,8 @@ around effort instead of mileage — the same 194 activities, a different year.
 
 Notes for whoever builds it:
 - **`suffer_score` is on 355 of 378 rows (94%)** — missing on 23, mostly runs
-  (16 Run, 2 TrailRun, 2 EBikeRide, and one each of Pilates, Hike and
-  MountainBikeRide). Decide what a missing value draws rather than letting it
+  (16 runs, 2 trail runs, 2 e-bike rides, and one each of Pilates, hike and
+  mountain bike ride). Decide what a missing value draws rather than letting it
   become a zero-length spoke that silently vanishes; the inner-ring tick in
   `year_layer()` is the precedent. `total_elevation_gain_m` and
   `moving_time_min` are both 378/378, so those two metrics need no such

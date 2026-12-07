@@ -21,7 +21,7 @@ from .charts_production import (
     chart_segment_prs, chart_volume,
 )
 from .config import KM_TO_MI, MAPLIBRE_CDN, MTB_EMOJI, M_TO_FT, PLOTLY_CDN, RUN_EMOJI
-from nerd_common.sports import sport_label
+from nerd_common.sports import MTB, RUNNING, family_of, sport_name
 from .data import (
     activity_dict, activity_records, fmt_pace, fmt_time, load_segment_efforts, mf,
     sport_category,
@@ -73,8 +73,8 @@ def _activity_detail_json(rows):
             "id":      str(r["id"]),  # so renderActivity can look up GEO_DATA
             "name":    r["name"],
             "date":    r["start_date_local"][:10],
-            "sport":   r["sport_type"],      # canonical: drives colors
-            "label":   sport_label(r),       # Strava's own type: shown as text
+            "fam":     family_of(r),               # sport family: drives colors
+            "label":   sport_name(r["sport_type"]),  # e.g. "Gravel ride": shown as text
             "dist_mi": round(km * KM_TO_MI, 2),
             "hr":      round(hr) if hr else None,
             "elev_ft": round(elev),
@@ -111,7 +111,7 @@ def _activity_geo_json(rows):
             "coords": geo["coords"],
             "bbox":   [ln0, la0, ln1, la1],  # [minLng, minLat, maxLng, maxLat] for fitBounds
             "elev":   geo["elev"],
-            "sport":  r["sport_type"],
+            "fam":    family_of(r),
         }
     return json.dumps(geo_by_id, ensure_ascii=False)
 
@@ -149,13 +149,12 @@ def _build_trend_and_segment_scatter_charts(rows):
     print("  building run segment data...")
     run_seg_data = _seg_effort_points(
         seg_efforts, act_by_id, tort_map,
-        sport_filter=("Run", "TrailRun"),
+        group=RUNNING,
     )
     print("  building MTB segment data...")
     mtb_seg_data = _seg_effort_points(
         seg_efforts, act_by_id, tort_map,
-        sport_filter=("MountainBikeRide",),
-        exclude_sports=("EBikeRide",),
+        group=MTB,
     )
 
     print("  run seg pace vs tortuosity...")

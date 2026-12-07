@@ -56,7 +56,7 @@ M_TO_FT  = 3.28084
 
 SPORT_DISPLAY = {
     "Running":          "Running",
-    "MountainBikeRide": "Mountain Bike Ride",
+    "MountainBikeRide": "Mountain bike ride",
     "Other":            "Other",
 }
 

@@ -1,55 +1,148 @@
-"""Strava sport types that are analyzed as another sport.
+"""Strava sport types: the one table that groups them, and their display names.
 
-Strava keeps adding finer sport types. A ``GravelRide`` is, for every chart,
-card, record and color on these pages, a mountain bike ride — but the label is
-worth keeping, so a later view can split gravel out once there are enough of
-them. This is the one list of those folds. The raw CSVs under
-``strava-data/data/`` keep Strava's own value (the fetch layer is never edited);
-each reader canonicalizes rows at load time instead:
+``sport_type`` is never modified. Every row keeps Strava's own value exactly as
+the CSV has it ("GravelRide", "TrailRun"), so it is always the label and the
+record. Two things are derived from it, both here:
 
-- ``strava-data/dashboard/data.py`` (``load_activities``, ``load_segment_efforts``,
-  ``load_segments``) — and so every chart, the Art views and ``strava-data/qa.py``
-- ``strava-data/dashboard/art_year.py`` (``load``, the standalone proof reader)
-- ``strava-data/feed/metrics.py`` (``load``, for both e-paper panels)
-- ``landing/data.py`` (``load_strava``)
+**Grouping** — ``FAMILY`` maps every sport type to one fine-grained family, and
+the named groups below are sets of families. A gravel ride is in the ``mtb``
+family because its row says so, not because anything renamed it. Code that
+groups activities calls ``family_of(row)`` and tests membership in a group;
+nothing outside this module compares ``sport_type`` to a literal
+(``strava-data/qa.py`` lints for that). The groups, and who reads them:
 
-After ``canonicalize``, ``row["sport_type"]`` is the canonical sport, which is
-what every comparison and family map reads, and ``row["sport_type_raw"]`` is
-Strava's value. Anything that *names* one activity's sport (a detail panel, a
-hover, a haiku's tag line) should read ``sport_type_raw`` so the label survives.
+- ``RUNNING``   — every run-vs-bike split: the dashboard's Running category and
+  run records, the feed's ``is_run``, the segment charts' Run group
+- ``MTB``       — the dashboard's mountain-bike charts, stats and records
+- ``ANY_BIKE``  — the e-paper feed's ``is_bike`` and bike glyph, the Places
+  views' bike bucket
+- ``PLACES_RUN``, ``SNOW``, ``FOOT`` — the Places buckets and the walker glyph
+- ``ART_FAMILY`` — the five-color palette of the Art views and the landing tile
 
-To fold another sport type, add it here — nowhere else.
+The surfaces disagree on purpose about plain ``Ride`` (a bike in the feed and
+Places, not on the dashboard's MTB charts); see
+``Project Docs/Plans/strava-data/ride-classification-future-work.md``.
+
+To classify a new Strava type, add one row to ``FAMILY``. To change what a
+surface counts, edit its group — never add a sport-type list anywhere else.
+
+**Display** — ``sport_name(sport_type)`` is the friendly name every chart,
+hover and page shows ("Gravel ride", "Mountain bike ride", "Trail run").
+
+Dependency rule: stdlib only (the landing page and the e-paper feed import it).
 """
 
-# Strava sport_type -> the sport it is analyzed as.
-SPORT_ALIASES = {
-    "GravelRide": "MountainBikeRide",
+import re
+
+# Strava sport_type -> family. Families are fine-grained so that every
+# distinction any surface draws today survives; groups below combine them.
+FAMILY = {
+    "Run": "run",
+    "TrailRun": "trail_run",
+    "MountainBikeRide": "mtb",
+    "GravelRide": "mtb",          # analyzed as mountain biking; label stays "Gravel ride"
+    "Ride": "ride",
+    "EBikeRide": "ebike",
+    "Hike": "hike",
+    "Walk": "walk",
+    "AlpineSki": "alpine",
+    "Snowboard": "snowboard",
+    "NordicSki": "nordic",
+    "IceSkate": "skate",
+    "RockClimbing": "climb",
+    "WeightTraining": "weights",
+    "Workout": "workout",
+    "Pickleball": "pickleball",
+    "StandUpPaddling": "paddle",
+    "Pilates": "pilates",
+}
+# A type Strava adds later is its own family (its lowercased name) until it gets
+# a row here, so it is never silently merged into another sport.
+OTHER = "other"   # the palette bucket for every family ART_FAMILY doesn't list
+
+RUNNING    = frozenset({"run", "trail_run"})
+MTB        = frozenset({"mtb"})
+ANY_BIKE   = frozenset({"mtb", "ride", "ebike"})
+PLACES_RUN = RUNNING | {"walk"}
+SNOW       = frozenset({"alpine", "snowboard", "nordic"})
+FOOT       = frozenset({"hike", "walk"})
+
+# Family -> one of the five palette families the Art views and landing tile color by.
+ART_FAMILY = {
+    "run": "run", "trail_run": "run",
+    "mtb": "mtb", "ride": "mtb", "ebike": "mtb",
+    "hike": "foot", "walk": "foot",
+    "alpine": "snow", "snowboard": "snow", "nordic": "snow",
 }
 
 
-def canonical_sport(sport_type):
-    """The sport ``sport_type`` is analyzed as (itself when not aliased)."""
-    return SPORT_ALIASES.get(sport_type, sport_type)
+def family(sport_type):
+    """The family of one Strava sport type (an unlisted type is its own family)."""
+    st = (sport_type or "").strip()
+    return FAMILY.get(st) or st.lower() or OTHER
 
 
-def canonicalize(rows):
-    """Fold aliased sport types in place, keeping Strava's value in
-    ``sport_type_raw``. Idempotent: a row that already carries
-    ``sport_type_raw`` is left alone. Returns ``rows``."""
-    for r in rows:
-        if "sport_type" in r and "sport_type_raw" not in r:
-            r["sport_type_raw"] = r["sport_type"]
-            r["sport_type"] = canonical_sport(r["sport_type"])
-    return rows
+def family_of(row):
+    """The family of an activity (or segment-effort) row."""
+    return family(row.get("sport_type", ""))
 
 
-def canonical_sport_list(joined):
-    """Canonicalize a comma-joined sport list, as ``segments_summary.csv``
-    stores it: ``"GravelRide,MountainBikeRide"`` -> ``"MountainBikeRide"``."""
-    parts = {canonical_sport(s.strip()) for s in (joined or "").split(",") if s.strip()}
-    return ",".join(sorted(parts))
+def families_of_list(joined):
+    """The set of families in a comma-joined sport list, as
+    ``segments_summary.csv`` stores it: "GravelRide,MountainBikeRide" -> {"mtb"}."""
+    return {family(s) for s in (joined or "").split(",") if s.strip()}
 
 
-def sport_label(row):
-    """Strava's own sport type for one activity, for display."""
-    return row.get("sport_type_raw") or row.get("sport_type", "")
+def art_family(row):
+    """The palette family (run / mtb / foot / snow / other) of a row."""
+    return ART_FAMILY.get(family_of(row), OTHER)
+
+
+# Strava sport_type -> the name a person reads. Anything unlisted falls back to
+# its CamelCase split into a sentence-case phrase, so a new Strava type degrades
+# to readable English rather than leaking the enum.
+SPORT_NAMES = {
+    "Run": "Run",
+    "TrailRun": "Trail run",
+    "MountainBikeRide": "Mountain bike ride",
+    "GravelRide": "Gravel ride",
+    "EBikeRide": "E-bike ride",
+    "Ride": "Ride",
+    "Hike": "Hike",
+    "Walk": "Walk",
+    "AlpineSki": "Alpine ski",
+    "NordicSki": "Nordic ski",
+    "BackcountrySki": "Backcountry ski",
+    "Snowboard": "Snowboard",
+    "IceSkate": "Ice skate",
+    "RockClimbing": "Rock climbing",
+    "WeightTraining": "Weight training",
+    "StandUpPaddling": "Stand-up paddling",
+    "Pickleball": "Pickleball",
+    "Pilates": "Pilates",
+    "Workout": "Workout",
+    "VirtualRide": "Virtual ride",
+    "VirtualRun": "Virtual run",
+}
+
+# "MountainBikeRide" -> "Mountain", "Bike", "Ride". Also splits a run of
+# capitals off cleanly, so "SUPRide" would give "SUP", "Ride".
+_CAMEL = re.compile(r"[A-Z]+(?![a-z])|[A-Z][a-z]*|[0-9]+")
+
+
+def sport_name(sport_type):
+    """Friendly name for one Strava sport type: "Gravel ride", "Trail run"."""
+    st = (sport_type or "").strip()
+    if not st:
+        return "Activity"
+    if st in SPORT_NAMES:
+        return SPORT_NAMES[st]
+    words = _CAMEL.findall(st)
+    if not words:
+        return st
+    return " ".join([words[0].capitalize()] + [w.lower() for w in words[1:]])
+
+
+def sport_names(joined):
+    """Friendly names for a comma-joined sport list, in the list's order."""
+    return ", ".join(sport_name(s) for s in (joined or "").split(",") if s.strip())

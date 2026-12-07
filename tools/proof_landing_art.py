@@ -42,9 +42,10 @@ from landing.config import (  # noqa: E402
     ACTIVITIES_CSV, RUNNING_LOG_CSV, STREAMS_DIR, TILES,
 )
 from nerd_common.geometry import (  # noqa: E402
-    COLOR, FAMILY, altitude, bbox, fit, path, rotate, set_streams_dir,
+    COLOR, altitude, bbox, fit, path, rotate, set_streams_dir,
     simplify, thin, track,
 )
+from nerd_common.sports import art_family  # noqa: E402
 
 set_streams_dir(STREAMS_DIR)
 
@@ -151,7 +152,7 @@ def load_strava():
                 "dt": datetime.datetime.strptime(r["start_date_local"],
                                                  "%Y-%m-%d %H:%M:%S"),
                 "sport": r.get("sport_type", ""),
-                "fam": FAMILY.get(r.get("sport_type", ""), "other"),
+                "fam": art_family(r),
                 "km": _f(r.get("distance_km")),
                 "gain": _f(r.get("total_elevation_gain_m")),
             })

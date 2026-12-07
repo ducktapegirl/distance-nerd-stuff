@@ -9,6 +9,8 @@ import numpy as np
 import plotly.graph_objects as go
 from plotly.subplots import make_subplots
 
+from nerd_common.sports import MTB, RUNNING, family_of
+
 from .config import ELEVATION_COLOR, KM_TO_MI, PLOT_FONT_FAMILY, SLOWER, SPORT_COLORS, TEXT_SECONDARY
 from .charts_production import MONTH_NAMES
 from .data import fmt_pace, mf
@@ -53,7 +55,7 @@ def _x_runs(rows):
     """Run/TrailRun typed records for Exploratory views."""
     out = []
     for r in rows:
-        if r["sport_type"] not in ("Run", "TrailRun"):
+        if family_of(r) not in RUNNING:
             continue
         out.append(r)
     return out
@@ -208,8 +210,8 @@ def chart_x_archetypes(rows):
     """V2 - Athlete Archetypes (PCA biplot + k-means)."""
     feats, sports, names = [], [], []
     for r in rows:
-        st = r["sport_type"]
-        if st not in ("Run", "TrailRun", "MountainBikeRide"):
+        st = family_of(r)                 # sport family: run / trail_run / mtb
+        if st not in RUNNING | MTB:
             continue
         vals = [mf(r[c]) for c in X_V2_FEATURES]
         if any(v is None for v in vals):  # complete cases only, no imputation
@@ -234,7 +236,7 @@ def chart_x_archetypes(rows):
     info = {}
     for c in clusters:
         mask = lab == c
-        mtb_frac = np.mean(sports_arr[mask] == "MountainBikeRide")
+        mtb_frac = np.mean(np.isin(sports_arr[mask], list(MTB)))
         info[c] = dict(mtb_frac=mtb_frac, mean_dist=M[mask, 0].mean(), size=int(mask.sum()))
     mtb_cluster = max(clusters, key=lambda c: info[c]["mtb_frac"])
     run_clusters = [c for c in clusters if c != mtb_cluster]
@@ -268,7 +270,7 @@ def chart_x_archetypes(rows):
     # markers: color by cluster, symbol by sport
     for c in clusters:
         mask = lab == c
-        symbols = ["diamond" if s == "MountainBikeRide" else "circle"
+        symbols = ["diamond" if s in MTB else "circle"
                    for s in sports_arr[mask]]
         cd = [[names[i], label_of[c]] for i in np.where(mask)[0]]
         fig.add_trace(go.Scatter(
@@ -356,10 +358,11 @@ def chart_x_cardiac(rows):
         mx = mf(r["max_heartrate"])
         if hr is None:
             continue
-        if r["sport_type"] in ("Run", "TrailRun"):
+        fam = family_of(r)
+        if fam in RUNNING:
             run_hr.append(hr)
             if mx is not None: run_max.append(mx)
-        elif r["sport_type"] == "MountainBikeRide":
+        elif fam in MTB:
             mtb_hr.append(hr)
             if mx is not None: mtb_max.append(mx)
     run = np.array(run_hr); mtb = np.array(mtb_hr)
@@ -562,11 +565,11 @@ def chart_x_seasonal(rows):
     total_run = 0.0; total_mtb = 0
     for r in rows:
         m = int(r["start_date_local"][5:7]) - 1
-        st = r["sport_type"]
-        if st in ("Run", "TrailRun"):
+        fam = family_of(r)
+        if fam in RUNNING:
             d = (mf(r["distance_km"]) or 0) * 0.621371
             run_mi[m] += d; total_run += d
-        elif st == "MountainBikeRide":
+        elif fam in MTB:
             mtb_cnt[m] += 1; total_mtb += 1
         tp = mf(r["average_temp_c"])
         if tp is not None:
@@ -712,12 +715,13 @@ def chart_x_metronome(rows):
         s = mf(r["average_speed_kmh"])
         if s is None or s == 0:
             continue
-        if r["sport_type"] in ("Run", "TrailRun"):
+        fam = family_of(r)
+        if fam in RUNNING:
             pace = 60.0 / s
             run_pace.append(pace)
             elev = mf(r["total_elevation_gain_m"]) or 0
-            run_is_trail.append(r["sport_type"] == "TrailRun" or elev >= 300)
-        elif r["sport_type"] == "MountainBikeRide":
+            run_is_trail.append(fam == "trail_run" or elev >= 300)
+        elif fam in MTB:
             mtb_speed.append(s)
     run_pace = np.array(run_pace)
     mtb_speed = np.array(mtb_speed)
@@ -894,14 +898,15 @@ def _r2(y, yhat):
     return 1.0 - float(np.sum((y - yhat) ** 2)) / ss_tot
 
 
-def _heatsun_prep(rows, sport_types, is_run):
-    """Shared transform for V9/V10. Filters to `sport_types` with complete
+def _heatsun_prep(rows, group, is_run):
+    """Shared transform for V9/V10. Filters to the sport families in `group`
+    (nerd_common.sports, e.g. RUNNING or MTB) with complete
     distance/elevation/temp/UV/speed, residualizes the response (pace min/mi for
     runs, speed mph for MTB) against distance+elevation, then fits weather models
     on that residual. Returns everything both charts need."""
     dist, elev, tempc, uv, spd = [], [], [], [], []
     for r in rows:
-        if r["sport_type"] not in sport_types:
+        if family_of(r) not in group:
             continue
         d = mf(r["distance_km"]); e = mf(r["total_elevation_gain_m"])
         t = mf(r["average_temp_c"]); u = mf(r["uv_index"]); s = mf(r["average_speed_kmh"])
@@ -985,7 +990,7 @@ def chart_x_heatsun(rows):
       2 UV scatter,   3 UV linear fit          (hidden)
     A page toggle (`toggleHeatSun`) swaps trace visibility, the x-axis title, and
     the stat annotation (index 0). The y-axis (residualized pace) never moves."""
-    d = _heatsun_prep(rows, ("Run", "TrailRun"), is_run=True)
+    d = _heatsun_prep(rows, RUNNING, is_run=True)
     tempF, uv, yd = d["tempF"], d["uv"], d["resid_disp"]
 
     fig = go.Figure()
@@ -1061,8 +1066,8 @@ def chart_x_heatverdict(rows):
     bars of PARTIAL R² (weather over a distance+elevation baseline) for Temp / UV /
     Combined (WBGT-lite), Running (teal) vs MTB (amber). The literal answer to the
     research question."""
-    run = _heatsun_prep(rows, ("Run", "TrailRun"), is_run=True)
-    mtb = _heatsun_prep(rows, ("MountainBikeRide",), is_run=False)
+    run = _heatsun_prep(rows, RUNNING, is_run=True)
+    mtb = _heatsun_prep(rows, MTB, is_run=False)
     cats = ["Temp", "UV", "Combined"]
     run_vals = [run["r2_temp"], run["r2_uv"], run["r2_comb"]]
     mtb_vals = [mtb["r2_temp"], mtb["r2_uv"], mtb["r2_comb"]]

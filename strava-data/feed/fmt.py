@@ -12,7 +12,7 @@ Use ``fmt.day`` / ``fmt.hm`` in this package. Never ``%-d`` or ``%-H``.
 ``sport_type`` is an API enum, and no card should ever print one.
 """
 
-import re
+from nerd_common.sports import sport_name
 
 from .config import SPORT_ACTIVITY, SPORT_LABELS
 
@@ -37,27 +37,16 @@ def hm(t):
     return f"{t.hour}:{t.minute:02d}"
 
 
-# "MountainBikeRide" -> "Mountain", "Bike", "Ride". Also splits a run of
-# capitals off cleanly, so "SUPRide" would give "SUP", "Ride".
-_CAMEL = re.compile(r"[A-Z]+(?![a-z])|[A-Z][a-z]*|[0-9]+")
-
-
 def sport(sport_type):
     """A sport name that can stand on its own: "Mountain bike", "Hike".
 
-    Anything not in ``SPORT_LABELS`` has its camel case split and is written
-    as a sentence-case phrase, so an unmapped sport degrades to readable
-    English instead of leaking the enum.
+    ``SPORT_LABELS`` holds the panel's shorter forms; everything else is the
+    site-wide name from ``nerd_common.sports.sport_name``, which splits the
+    camel case of a sport it doesn't know, so an unmapped sport degrades to
+    readable English instead of leaking the enum.
     """
     st = (sport_type or "").strip()
-    if not st:
-        return "Activity"
-    if st in SPORT_LABELS:
-        return SPORT_LABELS[st]
-    words = _CAMEL.findall(st)
-    if not words:
-        return st
-    return " ".join([words[0].capitalize()] + [w.lower() for w in words[1:]])
+    return SPORT_LABELS.get(st) or sport_name(st)
 
 
 def sport_activity(sport_type):

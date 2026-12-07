@@ -15,7 +15,8 @@ import math
 from datetime import date, datetime, timezone
 
 from nerd_common.format import mmss
-from nerd_common.sports import sport_label
+from nerd_common.sports import ANY_BIKE, FOOT, RUNNING, family_of
+from nerd_common.sports import family as sport_family
 
 from . import fmt as F
 from . import layouts as L
@@ -79,17 +80,19 @@ def _day_row(r):
         mins = M.mf(r.get("moving_time_min")) or 0.0
         amount = (f"{int(mins // 60)}h{int(mins % 60):02d}" if mins >= 60
                   else f"{mins:.0f} min")
-    st = sport_label(r)                 # "Gravel", not the canonical "Mtn bike"
+    st = r["sport_type"]                # "Gravel" for a gravel ride, not "Mtn bike"
     sport = _SHORT_SPORT.get(st) or F.sport(st)
     return f"{r['_date'].strftime('%a')} · {sport} · {amount}"
 
 
 def _sport_glyph(sport):
-    if sport in ("Run", "TrailRun"):
+    """Glyph for a Strava sport type, by its group in nerd_common.sports."""
+    fam = sport_family(sport)
+    if fam in RUNNING:
         return S.glyph_runner
-    if sport in ("Walk", "Hike"):
+    if fam in FOOT:
         return S.glyph_walker
-    if sport in ("MountainBikeRide", "Ride", "EBikeRide"):
+    if fam in ANY_BIKE:
         return S.glyph_bike
     return None
 
@@ -128,11 +131,11 @@ def c02_days_since(b, o):
 def c03_last_activity(b, o):
     a = b["acts"][-1]
     c = _mk("last", f"Last out — {a['name']}",
-            f"{a['_mi']:.1f} mi of {F.sport_activity(sport_label(a))} with {a['_ft']:.0f} ft of climbing on "
+            f"{a['_mi']:.1f} mi of {F.sport_activity(a['sport_type'])} with {a['_ft']:.0f} ft of climbing on "
             f"{F.day(a['_date'])}.",
             "last activity", b, 3, "A", "the newest row of activities.csv, unit-converted")
     L.text_card(c, a["name"], a.get("description") or None,
-                tag=f"{a['_mi']:.1f} mi · {a['_ft']:.0f} ft · {F.sport(sport_label(a))}")
+                tag=f"{a['_mi']:.1f} mi · {a['_ft']:.0f} ft · {F.sport(a['sport_type'])}")
     g = _sport_glyph(a["sport_type"])
     if g:
         c.add(g(W - PAD - 92, 92, 92))
@@ -534,6 +537,8 @@ def c20_split(b, o):
     total = sum(n for _, n in split) or 1
     c = _mk("split", f"Last 365 days: {F.sport(split[0][0])} {split[0][1]} vs "
                      f"{F.sport(split[1][0])} {split[1][1]}",
+            # Hand-written copy, not checked against the data. The owner has chosen
+            # to leave it as is (CLAUDE.md, "Known and deliberately left alone").
             "Activity counts by sport over the last 365 days — running and mountain biking "
             "are almost exactly level.",
             "sports · last 365 days", b, 20, "C",
@@ -905,7 +910,7 @@ def c36_route(b, o):
     L.route_card(c, r["path"], r["w"], r["h"], [
         (a["name"], 38, "bold", BLACK), (f"{a['_mi']:.1f} mi", 54, "bold", BLACK),
         (f"{a['_ft']:.0f} ft climbed", 28, "normal", DARK),
-        (F.sport(sport_label(a)), 28, "normal", DARK),
+        (F.sport(a['sport_type']), 28, "normal", DARK),
     ])
     return c
 
@@ -1103,7 +1108,7 @@ def c46_kudos(b, o):
             "peak kudos", b, 46, "H", "max kudos_count in activities.csv")
     L.text_card(c, a["name"], a.get("description") or None,
                 tag=f"{a['kudos_count']} KUDOS · {a['_mi']:.1f} MI · "
-                    f"{F.sport(sport_label(a)).upper()}")
+                    f"{F.sport(a['sport_type']).upper()}")
     return c
 
 
@@ -1115,13 +1120,13 @@ def c47_this_day(b, o):
     if hits:
         a = hits[0]
         c = _mk("this-day", f"On this day {a['_dt'].year} — {a['name']}",
-                f"{a['_mi']:.1f} mi of {F.sport_activity(sport_label(a))} on this date "
+                f"{a['_mi']:.1f} mi of {F.sport_activity(a['sport_type'])} on this date "
                 f"in {a['_dt'].year}.",
                 "on this day", b, 47, "I",
                 "same month and day in prior years; degrades when empty")
         L.text_card(c, a["name"], a.get("description") or None,
                     tag=f"{a['_dt'].year} · {a['_mi']:.1f} MI · "
-                        f"{F.sport(sport_label(a)).upper()}")
+                        f"{F.sport(a['sport_type']).upper()}")
         return c
     # The log only spans 2024-2026, so most calendar days have no prior hit.
     # Say so rather than showing an empty card.
@@ -1158,7 +1163,7 @@ def c49_first(b, o):
     a = b["acts"][0]
     c = _mk("first", f"It started with “{a['name']}”",
             f"The first activity in the log: {a['_mi']:.1f} mi of "
-            f"{F.sport_activity(sport_label(a))} on "
+            f"{F.sport_activity(a['sport_type'])} on "
             f"{F.day(a['_date'], '%d %B %Y')}.",
             "where it began", b, 49, "I", "the oldest row in activities.csv")
     L.text_card(c, a["name"], a.get("description") or None,
@@ -1194,12 +1199,12 @@ def c51_logbook(b, o):
         return None
     desc = (a.get("description") or "").strip()
     c = _mk("title", f"“{a['name']}”",
-            desc or f"{a['_mi']:.1f} mi of {F.sport_activity(sport_label(a))} on "
+            desc or f"{a['_mi']:.1f} mi of {F.sport_activity(a['sport_type'])} on "
                     f"{F.day(a['_date'])}.",
             "from the logbook", b, 51, "J",
             "an activity with a description, picked by date ordinal")
     L.text_card(c, a["name"], desc,
-                tag=f"{a['_mi']:.1f} MI · {F.sport(sport_label(a)).upper()}")
+                tag=f"{a['_mi']:.1f} MI · {F.sport(a['sport_type']).upper()}")
     return c
 
 
@@ -1301,7 +1306,7 @@ def c57_latest(b, o):
         pace = (mmss(60 / (speed_kmh * KM_TO_MI) * 60) if speed_kmh else "—"), "/mi"
 
     c = _mk("latest", f"Last out — {a['name']}",
-            f"{mi:.1f} mi of {F.sport_activity(sport_label(a))} in "
+            f"{mi:.1f} mi of {F.sport_activity(a['sport_type'])} in "
             f"{int(moving // 60)}h {int(moving % 60):02d}m "
             f"with {ft:,.0f} ft of climbing, on {F.day(a['_date'])}.",
             "latest activity", b, 3, "A",
@@ -1471,7 +1476,7 @@ def c62_week_2004(b, o):
     now_mi = sum(r["_mi"] for r in now)
     now_rows = [_day_row(r) for r in now]
     now_days = len({r["_date"] for r in now})
-    now_sports = len({r["sport_type"] for r in now})
+    now_sports = len({family_of(r) for r in now})
 
     then_lines = []
     for r in [t for t in then if t["_mi"] > 0][:4]:

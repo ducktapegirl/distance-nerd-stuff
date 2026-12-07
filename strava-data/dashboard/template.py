@@ -890,7 +890,7 @@ function renderActivity(a) {{
     }}).join('') + '</div>';
   }}
   html += '<div class="d-name">' + esc(a.name) + '</div>';
-  html += '<div class="d-date">' + a.date + ' · ' + esc(a.label || a.sport) + '</div>';
+  html += '<div class="d-date">' + a.date + ' · ' + esc(a.label) + '</div>';
   html += '<div class="d-stats">';
   html += '<div class="d-stat"><div class="d-stat-val">' + a.dist_mi.toFixed(1) + '</div><div class="d-stat-lbl">mi</div></div>';
   if (a.hr)      html += '<div class="d-stat"><div class="d-stat-val">' + a.hr + '</div><div class="d-stat-lbl">avg bpm</div></div>';
@@ -912,7 +912,7 @@ function miniMap(a) {{
   if (!g || !g.path || g.path.length < 4) return '';
   var p = g.path, pts = '';
   for (var i = 0; i < p.length; i += 2) pts += (i ? ' ' : '') + p[i] + ',' + p[i + 1];
-  var cls = (g.sport === 'MountainBikeRide') ? 'mm-mtb' : 'mm-run';
+  var cls = (g.fam === 'mtb') ? 'mm-mtb' : 'mm-run';
   var svg = '<div class="mm-wrap">';
   svg += '<div class="mm-map" data-mm="' + a.id + '">';
   // Fallback: aspect-preserved, centered 0..1 path, undistorted; non-scaling-stroke
@@ -945,16 +945,16 @@ function mmStyleUrl() {{
     ? '019f7141-13e8-7ca3-bd1d-c8bc1184f396' : 'backdrop-v4-dark';
   return 'https://api.maptiler.com/maps/' + slug + '/style.json?key=' + MM_KEY;
 }}
-function mmColors(sport) {{
+function mmColors(fam) {{
   var cs = getComputedStyle(document.documentElement);
   var light = document.documentElement.classList.contains('light');
-  var v = cs.getPropertyValue(sport === 'MountainBikeRide' ? '--mtb' : '--running').trim();
+  var v = cs.getPropertyValue(fam === 'mtb' ? '--mtb' : '--running').trim();
   return {{ route: v || '#2dd4bf', casing: light ? 'rgba(255,255,255,0.9)' : 'rgba(13,17,23,0.85)' }};
 }}
 function mmAddRoute(map) {{
   var coords = map.__mmCoords, line = [];
   for (var i = 0; i < coords.length; i += 2) line.push([coords[i], coords[i + 1]]);
-  var col = mmColors(map.__mmSport);
+  var col = mmColors(map.__mmFam);
   if (map.getLayer('mm-cas')) map.removeLayer('mm-cas');
   if (map.getLayer('mm-rt'))  map.removeLayer('mm-rt');
   if (map.getSource('mm-src')) map.removeSource('mm-src');
@@ -981,7 +981,7 @@ function mmInit(el) {{
     renderWorldCopies: false, fadeDuration: 0,
     bounds: g.bbox, fitBoundsOptions: {{ padding: 24, animate: false }}
   }});
-  map.__mmCoords = g.coords; map.__mmSport = g.sport; map.__mmBbox = g.bbox;
+  map.__mmCoords = g.coords; map.__mmFam = g.fam; map.__mmBbox = g.bbox;
   MM_MAPS.push(map);
   map.on('load', function() {{
     mmAddRoute(map);
@@ -1168,9 +1168,10 @@ function toggleHeatSun(view, btn) {{
     .sort(function(a, b) {{ return a.date < b.date ? 1 : (a.date > b.date ? -1 : 0); }});
   var TOTAL = ACT_LIST.length;
 
-  function dotClass(sport) {{
-    return (sport === 'MountainBikeRide') ? 'act-search-dot-mtb'
-         : (sport === 'Run' || sport === 'TrailRun') ? 'act-search-dot-run'
+  // fam is the sport family from nerd_common.sports (gravel rides are 'mtb').
+  function dotClass(fam) {{
+    return (fam === 'mtb') ? 'act-search-dot-mtb'
+         : (fam === 'run' || fam === 'trail_run') ? 'act-search-dot-run'
          : 'act-search-dot-other';
   }}
   function highlight(s, q) {{
@@ -1240,7 +1241,7 @@ function toggleHeatSun(view, btn) {{
       + ' · ' + d + (d === 1 ? ' day' : ' days');
 
     list.innerHTML = hits.map(function(a) {{
-      var metaParts = [esc(a.label || a.sport)];
+      var metaParts = [esc(a.label)];
       if (a.dist_mi > 0) metaParts.push(a.dist_mi.toFixed(1) + ' mi');
       if (a.pace) metaParts.push(esc(a.pace));
       var descHtml = a.desc
@@ -1248,7 +1249,7 @@ function toggleHeatSun(view, btn) {{
         : '';
       return '<div class="act-search-row" data-id="' + a.id + '">'
         + '<div class="act-search-row-top">'
-        +   '<span class="act-search-dot ' + dotClass(a.sport) + '"></span>'
+        +   '<span class="act-search-dot ' + dotClass(a.fam) + '"></span>'
         +   '<span class="act-search-name">' + highlight(a.name, q) + '</span>'
         +   '<span class="act-search-date">' + a.date + '</span>'
         + '</div>'

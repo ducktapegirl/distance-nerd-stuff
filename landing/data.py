@@ -9,7 +9,7 @@ import csv
 import os
 
 from nerd_common.geometry import set_streams_dir, track
-from nerd_common.sports import canonicalize
+from nerd_common.sports import family_of
 
 from .config import ACTIVITIES_CSV, RUNNING_LOG_CSV, STREAMS_DIR
 
@@ -85,9 +85,7 @@ def load_strava():
     the grid ranks candidates on the *shape* of their bounding box, so the
     selection cannot be made before the geometry is in hand.
     """
-    # Aliased sport types (a gravel ride) fold into their sport here, so the
-    # tile colors them by family and the "N sports" line does not count them twice.
-    rows = canonicalize(_rows(ACTIVITIES_CSV, "utf-8"))
+    rows = _rows(ACTIVITIES_CSV, "utf-8")
     if not rows:
         return {"rows": [], "tracks": {}, "stats": []}
 
@@ -99,7 +97,9 @@ def load_strava():
 
     dates = sorted(r["start_date_local"] for r in rows if r.get("start_date_local"))
     miles = sum(_num(r.get("distance_km")) for r in rows) / KM_PER_MILE
-    sports = len({r.get("sport_type") for r in rows if r.get("sport_type")})
+    # Distinct sport families (nerd_common.sports), so a gravel ride is not
+    # counted as a sport of its own beside mountain biking.
+    sports = len({family_of(r) for r in rows if r.get("sport_type")})
     return {
         "rows": rows,
         "tracks": tracks,

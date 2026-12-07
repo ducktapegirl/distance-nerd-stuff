@@ -12,7 +12,8 @@ from collections import Counter
 
 import numpy as np
 
-from nerd_common.sports import sport_label as _sport_label
+from nerd_common.sports import ANY_BIKE, PLACES_RUN, SNOW, sport_name
+from nerd_common.sports import family as sport_family
 
 from .config import KM_TO_MI, MAPTILER_KEY, STREAMS_DIR
 from .data import load_segment_efforts, load_segments, mf
@@ -24,12 +25,10 @@ COSLAT = 0.7551
 RDP_EPS = 0.0001          # degrees (~11 m)
 POINT_CAP = 150           # hard cap per track, uniform stride
 
-# Sport -> legend bucket index (with the analyst's folds).
-_RUN_SPORTS  = {"Run", "TrailRun", "Walk"}                 # Walk folds into Running
-_MTB_SPORTS  = {"MountainBikeRide", "EBikeRide", "Ride"}    # EBike/Ride fold into MTB
-_SKI_SPORTS  = {"AlpineSki", "NordicSki", "Snowboard"}      # Trail / ski
-_HIKE_SPORTS = {"Hike"}
-# everything else (Pickleball, IceSkate, StandUpPaddling, ...) -> Other (silent)
+# Sport family -> legend bucket index, with the analyst's folds: walks count as
+# running (PLACES_RUN) and every bike -- mountain, gravel, road, e-bike -- as
+# MTB (ANY_BIKE). The groups live in nerd_common.sports. Everything else
+# (pickleball, skating, paddling, ...) is Other (silent).
 
 # Home classification boxes (lat_lo, lat_hi, lng_lo, lng_hi).
 _SD_BOX  = (32.5, 33.5, -117.6, -116.6)
@@ -106,10 +105,12 @@ _STATE_BOXES = [
 
 
 def _bucket(sport):
-    if sport in _RUN_SPORTS:  return 0
-    if sport in _MTB_SPORTS:  return 1
-    if sport in _SKI_SPORTS:  return 2
-    if sport in _HIKE_SPORTS: return 3
+    """Legend bucket for a Strava sport type."""
+    fam = sport_family(sport)
+    if fam in PLACES_RUN: return 0
+    if fam in ANY_BIKE:   return 1
+    if fam in SNOW:       return 2
+    if fam == "hike":     return 3
     return 4
 
 
@@ -1853,9 +1854,9 @@ _PROVINCES = {"BC", "AB", "SK", "MB", "ON", "QC"}
 _MONTHS = ["", "Jan", "Feb", "Mar", "Apr", "May", "Jun",
            "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 
-# Sport -> passport tag word, keyed by Strava's own type (sport_type_raw), so a
-# gravel ride says "gravel" here though it counts as mtb everywhere else.
-# Unknowns fall back to a lowercased sport type.
+# Sport -> passport tag word, keyed by Strava's own sport_type, so a gravel ride
+# says "gravel" here though it counts as mtb everywhere else. Unknowns fall back
+# to the lowercased friendly name.
 _SPORT_TAG = {
     "Run": "run", "TrailRun": "trail run", "Walk": "walk", "Hike": "hike",
     "NordicSki": "nordic ski", "AlpineSki": "alpine ski", "Snowboard": "snowboard",
@@ -2112,7 +2113,7 @@ def _sport_tags(sports):
     c = Counter(sports)
     parts = []
     for sp, n in c.most_common():
-        word = _SPORT_TAG.get(sp, (sp or "").lower())
+        word = _SPORT_TAG.get(sp) or sport_name(sp).lower()
         parts.append("%s ×%d" % (word, n) if n > 1 else word)
     return " · ".join(parts)
 
@@ -2197,7 +2198,7 @@ def _passport_data(rows):
             featured.append({
                 "slot": slot, "region": spec["region"], "caption": spec["caption"],
                 "dates": _date_span(d0, d1),
-                "tags": _sport_tags([_sport_label(r) for _, _, r in c]),
+                "tags": _sport_tags([r.get("sport_type") for _, _, r in c]),
                 "badge": spec["badge"]})
             break
 
@@ -2240,7 +2241,7 @@ def _passport_data(rows):
             featured.append({
                 "slot": slot, "region": "", "caption": sigact.get("name") or "",
                 "dates": _date_span(d0, d1),
-                "tags": _sport_tags([_sport_label(r) for _, _, r in c]),
+                "tags": _sport_tags([r.get("sport_type") for _, _, r in c]),
                 "badge": None})
 
     n_states, n_prov = _states_provinces(rows)
