@@ -15,7 +15,7 @@ import math
 from datetime import date, datetime, timezone
 
 from nerd_common.format import mmss
-from nerd_common.sports import ANY_BIKE, FOOT, RUNNING, family_of
+from nerd_common.sports import ANY_BIKE, COURT, FOOT, RUNNING, family_of
 from nerd_common.sports import family as sport_family
 
 from . import fmt as F
@@ -1284,15 +1284,67 @@ def c56_laps(b, o):
 # cards, so the catalog numbers stay stable and the proof sheet still groups
 # them by family.
 
-@card(3, "A", "newest activity: its GPS stream over its own numbers")
+LATEST_RECIPE = ("newest activity: its GPS stream over its own numbers, or a session "
+                 "card (total time, kcal, steps, heart rate) when it has no route")
+
+
+def session_numbers(a):
+    """The four numbers a spot or no-GPS session is told by, shared by both panels.
+
+    Total (elapsed) time, not moving time: standing between points is still
+    time on court, and moving time cuts a pickleball hour to forty minutes.
+    """
+    total = M.mf(a["elapsed_time_min"]) or M.mf(a["moving_time_min"]) or 0.0
+    kcal = M.mf(a["calories"])
+    steps = M.steps(a)
+    hr = M.mf(a["average_heartrate"])
+    max_hr = M.mf(a["max_heartrate"])
+    return {
+        "time": f"{int(total // 60)}:{int(total % 60):02d}",
+        "time_label": "on court" if sport_family(a["sport_type"]) in COURT else "total",
+        "kcal": f"{kcal:,.0f}" if kcal else "—",
+        "hr": f"{hr:.0f}" if hr else "—",
+        "max_hr": f"{max_hr:.0f}" if max_hr else None,
+        # No cadence (a lift, a climb): max heart rate takes the steps slot
+        # rather than leaving a dash, and leaves the tag line.
+        "third": ((f"≈{steps:,}", "steps") if steps else
+                  (f"{max_hr:.0f}", "max bpm") if max_hr else ("—", "steps")),
+        "max_in_tag": bool(steps and max_hr),
+        "words": ((f"{int(total // 60)}h {int(total % 60):02d}m" if total >= 60
+                   else f"{int(total)} min") + " of "
+                  f"{F.sport_activity(a['sport_type'])}"
+                  + (f", {kcal:,.0f} kcal" if kcal else "")
+                  + (f", about {steps:,} steps" if steps else "")
+                  + (f", {hr:.0f} bpm average" if hr else "")),
+    }
+
+
+def _latest_session(b, a):
+    """`latest` for an activity with no route: a pickleball session, a lift."""
+    n = session_numbers(a)
+    c = _mk("latest", f"Last out — {a['name']}",
+            f"{n['words']}, on {F.day(a['_date'])}.",
+            "latest activity", b, 3, "A", LATEST_RECIPE)
+    L.stat_trio(c, [(n["time"], n["time_label"]), (n["kcal"], "kcal"),
+                    n["third"], (n["hr"], "avg bpm")], baseline=250)
+    tag = " · ".join([F.sport(a["sport_type"]), F.day(a["_date"])]
+                     + ([f"max {n['max_hr']} bpm"] if n["max_in_tag"] else []))
+    tt, ts = S.fit_text(tag.upper(), 32, W - 2 * PAD, tracking=3)
+    c.add(S.text(W / 2, 400, tt, ts, "bold", anchor="middle", fill=DARK, tracking=3))
+    return c
+
+
+@card(3, "A", LATEST_RECIPE)
 def c57_latest(b, o):
     """Idea 3, combined. `last` (the words) and `last-route` (the shape) both
     stay in the catalog; this is the one that rotates, because on a fridge
-    magnet the map and the numbers want to arrive together."""
+    magnet the map and the numbers want to arrive together. An activity with
+    no route (no GPS, or a court-sized spot -- see nerd_common.geometry) gets
+    the session card instead, so the card is never absent from the rotation."""
     a = b["acts"][-1]
     r = M.route_for(a)
     if not r:
-        return None
+        return _latest_session(b, a)
     mi, ft = a["_mi"], a["_ft"]
     moving = M.mf(a["moving_time_min"]) or 0.0
     hr = M.mf(a["average_heartrate"])
@@ -1309,8 +1361,7 @@ def c57_latest(b, o):
             f"{mi:.1f} mi of {F.sport_activity(a['sport_type'])} in "
             f"{int(moving // 60)}h {int(moving % 60):02d}m "
             f"with {ft:,.0f} ft of climbing, on {F.day(a['_date'])}.",
-            "latest activity", b, 3, "A",
-            "newest activity: its GPS stream over its own numbers")
+            "latest activity", b, 3, "A", LATEST_RECIPE)
     L.route_stats(c, r["path"], r["w"], r["h"], [
         (f"{mi:.1f}", "miles"),
         (f"{int(moving // 60)}:{int(moving % 60):02d}", "moving"),

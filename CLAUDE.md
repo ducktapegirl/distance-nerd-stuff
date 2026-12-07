@@ -180,6 +180,15 @@ arrived and made a fourth consumer, it was promoted into `nerd_common` (the desi
 package, which every build already imports) and both copies retired. `poster_40for40.py` still
 keeps its own — it is a standalone print tool outside every build.
 
+**Spot activities are not routes.** A pickleball session or a rink skate records GPS but goes
+nowhere, so every route surface drops it. The test is geometric, not a sport-type list: a track
+whose **spread** (RMS distance from its centroid) is under `SPOT_RADIUS_M` (25 m) in
+`nerd_common/geometry.py` is a spot. `track()` applies it by default (`routes_only=False` to opt
+out), which covers the landing Route Grid and the Strava Art pieces; the e-paper feed reads streams
+itself and applies `is_route_lnglat()` in `places.all_tracks()`, `metrics.route_for()` and
+`metrics.route_of_day()`. A newest activity with no route gets the `latest` card's **session**
+variant (total time, kcal, steps estimated from cadence, heart rate) instead of no card at all.
+
 `nerd_common` is installed and has no notion of repo layout, so **the stream directory is
 injected, not guessed**: call `set_streams_dir(STREAMS_DIR)` once at import, as `landing/data.py`
 and each `art_*.py` module do. There is no default; a module that forgets reads no streams and

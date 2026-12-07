@@ -13,6 +13,7 @@ import os
 from functools import lru_cache
 
 from nerd_common.format import maybe_float as mf
+from nerd_common.geometry import is_route_lnglat
 
 from .config import KM_TO_MI, STREAMS_DIR
 
@@ -148,8 +149,8 @@ def all_tracks(cap=64, max_files=400):
                 lat, lng = mf(row.get("lat")), mf(row.get("lng"))
                 if lat is not None and lng is not None:
                     pts.append((lng, lat))
-        if len(pts) < 8:
-            continue
+        if len(pts) < 8 or not is_route_lnglat(pts):
+            continue   # no GPS, or a court-sized spot activity
         if len(pts) > cap:
             step = len(pts) / cap
             pts = [pts[int(i * step)] for i in range(cap)]

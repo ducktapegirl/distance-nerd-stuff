@@ -52,6 +52,50 @@ COLOR = {"run": "#2dd4bf", "mtb": "#f59e0b", "foot": "#a3e635",
          "snow": "#60a5fa", "other": "#f472b6"}
 
 
+# --- route or spot ----------------------------------------------------------
+# Some activities record GPS without going anywhere: a pickleball session is a
+# court-sized scribble, a skate is a rink. Drawn as a route they read as noise,
+# so every route surface drops them. The test is the track's *spread* -- the
+# RMS distance of its points from their centroid -- not a list of sport types,
+# so a court or rink sport added later is excluded with no code change.
+#
+# Measured on every stream when this was set (2026-12): pickleball 3-11 m, a
+# pond skate 20 m, the shortest real route (a single stride) 27 m, track repeats
+# 61-64 m, every other run / ride / hike / ski 73 m and up. A distance-normalized
+# ratio separated worse (track repeats sat near pickleball), so the cut is an
+# absolute radius.
+SPOT_RADIUS_M = 25.0
+
+
+def spread_m(pts):
+    """RMS distance (meters) of points in meters from their centroid."""
+    if not pts:
+        return 0.0
+    n = len(pts)
+    cx = sum(p[0] for p in pts) / n
+    cy = sum(p[1] for p in pts) / n
+    return math.sqrt(sum((x - cx) ** 2 + (y - cy) ** 2 for x, y in pts) / n)
+
+
+def latlng_spread_m(lnglats):
+    """``spread_m`` for raw ``(lng, lat)`` pairs, via the cos-lat projection."""
+    if not lnglats:
+        return 0.0
+    lat0 = sum(p[1] for p in lnglats) / len(lnglats)
+    k = math.cos(math.radians(lat0))
+    return spread_m([(lng * k * 111320.0, lat * 110540.0) for lng, lat in lnglats])
+
+
+def is_route(pts):
+    """True when a track in meters goes somewhere (see SPOT_RADIUS_M)."""
+    return len(pts) >= 4 and spread_m(pts) >= SPOT_RADIUS_M
+
+
+def is_route_lnglat(lnglats):
+    """``is_route`` for raw ``(lng, lat)`` pairs."""
+    return len(lnglats) >= 4 and latlng_spread_m(lnglats) >= SPOT_RADIUS_M
+
+
 def _open_stream(aid, *want, streams_dir=None):
     """(rows_iter, [column indices]) for one stream, or (None, None).
 
@@ -75,11 +119,12 @@ def _open_stream(aid, *want, streams_dir=None):
     return (rd, f), idx
 
 
-def track(aid, step=6, streams_dir=None):
+def track(aid, step=6, streams_dir=None, routes_only=True):
     """Lat/lng track projected to local meters, recentered on its own start.
 
     y is negated so the result is already in SVG's y-down space. Returns [] for
-    anything with fewer than four usable points.
+    anything with fewer than four usable points, and -- unless ``routes_only``
+    is False -- for a spot activity that never went anywhere (``is_route``).
     """
     handle, idx = _open_stream(aid, "lat", "lng", streams_dir=streams_dir)
     if handle is None:
@@ -101,8 +146,11 @@ def track(aid, step=6, streams_dir=None):
         return []
     lat0 = sum(q[0] for q in pts) / len(pts)
     k = math.cos(math.radians(lat0))
-    return [((lng - pts[0][1]) * k * 111320.0, -(lat - pts[0][0]) * 110540.0)
-            for lat, lng in pts]
+    out = [((lng - pts[0][1]) * k * 111320.0, -(lat - pts[0][0]) * 110540.0)
+           for lat, lng in pts]
+    if routes_only and not is_route(out):
+        return []
+    return out
 
 
 def altitude(aid, n=48, streams_dir=None):
