@@ -51,6 +51,7 @@ PICK_JS = """(function () {
 def _shell(title, css, body):
     return (
         '<!doctype html>\n<html lang="en"><head><meta charset="utf-8">\n'
+        '<link rel="icon" href="data:,">\n'  # no favicon request, no 404
         f'<meta name="viewport" content="width={W},height={H}">\n'
         f"<title>{esc(title)}</title>\n<style>{css}</style></head>\n"
         f"<body>{body}</body></html>\n"
@@ -280,6 +281,7 @@ def render_contact_sheet(cards, asof, rotation=(), families=None):
     return f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,">
 <title>Sticky Proof Sheet</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
