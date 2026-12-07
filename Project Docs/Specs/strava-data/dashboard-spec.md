@@ -59,9 +59,11 @@ Charts are built with dark-theme defaults and restyled at runtime by `applyChart
 (page JS, CSS-variable driven) — **every chart must be legible in BOTH light and dark mode**,
 so any text/grid/pill color a chart introduces must be covered by `applyChartTheme()`.
 Hover-only; no cross-chart sync. Data: `strava-data/data/activities.csv` only. Runs =
-`Run`+`TrailRun` (teal), MTB = `MountainBikeRide` (amber). `GravelRide` counts as MTB in every
-view: the loader folds it through `nerd_common/sports.py:SPORT_ALIASES` and keeps Strava's value in
-`sport_type_raw`, which the detail panel, search and hovers show.
+`Run`+`TrailRun` (teal), MTB = `MountainBikeRide` (amber). Grouping goes through the one sport
+table, `nerd_common/sports.py:FAMILY`: a gravel ride is in the `mtb` family, so it counts as MTB in
+every view, while its `sport_type` stays "GravelRide". Every sport name a person reads (detail panel,
+search, hovers, Art readouts) comes from `sport_name()` in the same module: "Gravel ride",
+"Mountain bike ride", "Trail run".
 
 ### Display units (global policy — applies to every view)
 Data files stay metric; convert at display time only. All displayed text (axis titles, ticks,
@@ -152,7 +154,7 @@ internal verification — convert before comparing (mi = km × 0.621371; min/mi 
 
 ### V2 — Athlete Archetypes
 - **div id:** `chart-x-archetypes` · **height:** 520 · **Type:** PCA biplot — Scatter (markers) + 8 loading-arrow lines + labels + optional convex hulls.
-- **Data:** complete-case n=237 (Run 171, TrailRun 12, MTB 54); 8 standardized features -> PCA via `numpy.linalg.svd`; k-means (k=3, hand-coded, deterministic best-of-50 from rng(42)) per recipe. **No imputation — complete cases only.** Cadence intentionally excluded from features (0% populated for MTB).
+- **Data:** complete-case n=237 (run 171, trail run 12, MTB 54); 8 standardized features -> PCA via `numpy.linalg.svd`; k-means (k=3, hand-coded, deterministic best-of-50 from rng(42)) per recipe. **No imputation — complete cases only.** Cadence intentionally excluded from features (0% populated for MTB).
 - **X axis:** PC1 score — label "PC1 — session size / effort (52.4%)".
 - **Y axis:** PC2 score — label "PC2 — sport signature: HR (+) vs elevation (-) (21.0%)".
 - **Markers:** color BY cluster — "Long/hard runs" n=70 = teal-dark `rgba(13,148,136,1)`; "Short/easy runs" n=121 = teal-light `rgba(94,234,212,1)`; "MTB rides" n=46 = amber. Symbol BY sport: circle=run, diamond=MTB. Size 7, opacity 0.85.
@@ -232,7 +234,7 @@ internal verification — convert before comparing (mi = km × 0.621371; min/mi 
 - **RIGHT "MTB speed":** in **mph**, n=55, amber bars, bin 0.5 mph (~the original 1 km/h);
   lines at p10=5.7, p50=8.2, p90=9.4 mph labeled.
 - **Legend:** OFF; `subplot_titles=["Run pace","MTB speed"]`.
-- **Edge cases:** tail = pace>6.5, exactly 12 runs (trail rule: TrailRun OR elevation>=300m -> 4 trail, 8 social). Fixed `xbins`.
+- **Edge cases:** tail = pace>6.5, exactly 12 runs (trail rule: a trail run OR elevation>=300m -> 4 trail, 8 social). Fixed `xbins`.
 - **Verify vs recipe:** `V7_run_p10=5.272`, `V7_run_med=5.618`, `V7_run_p90=6.129`, `V7_tail_n=12`, `V7_mtb_p50=13.120`.
 
 ### V8 — Load, Monotony & the Spike Zone
@@ -276,7 +278,7 @@ the global Display-units policy (min/mi, mph, °F); convert before comparing.
 ### V2 recipe
 - Filter: Run/TrailRun/MTB complete cases on 8 features (distance_km, moving_time_min,
   total_elevation_gain_m, average_speed_kmh, average_heartrate, max_heartrate, suffer_score,
-  calories) -> n=237 (Run 171, TrailRun 12, MTB 54). NO imputation.
+  calories) -> n=237 (run 171, trail run 12, MTB 54). NO imputation.
 - Standardize (mean, std ddof=0). PCA: `U,S,Vt = np.linalg.svd(Z, full_matrices=False)`;
   EVR = S^2/sum(S^2); scores = U*S; loadings = rows of Vt.
 - Sign convention: per PC, if the largest-|loading| feature has negative loading, flip that
@@ -322,7 +324,7 @@ the global Display-units policy (min/mi, mph, °F); convert before comparing.
 
 ### V7 recipe
 - Run pace n=201 (pace=60/speed): bins 0.25 min/km range ~3.25-12.0. p10=5.272, p50=5.618,
-  p90=6.129. Tail = pace>6.5 -> 12 runs; trail if TrailRun OR elevation>=300m -> 4 trail,
+  p90=6.129. Tail = pace>6.5 -> 12 runs; trail if a trail run OR elevation>=300m -> 4 trail,
   8 social. MTB speed n=55: bins 1 km/h range ~7-17; p10=9.246, p50=13.120, p90=15.154.
 
 ### V8 recipe
@@ -425,7 +427,7 @@ that chart's full toggle contract (raw-fixed / adjusted-only swap, 7 traces, `to
   (`toggleHrTemp`) applies them verbatim — no hard-coded indices.
 - **Shared/union axis ranges** (x and y) across both views so air ↔ apparent reads 1:1.
 - Hover labels read "Apparent temp: X°F" in the apparent view, "Temp: X°F" in air.
-- **3 fixed annotation slots:** 0 = Run R² (teal), 1 = TrailRun R² (violet), 2 = caveat
+- **3 fixed annotation slots:** 0 = run R² (teal), 1 = trail run R² (violet), 2 = caveat
   (slate pill, blank for air; `apparent temp: ~X% fewer runs than air temp` for apparent).
   `toggleHrTemp` swaps `annotations[0..2].text` from `air_anns`/`app_anns`.
 - Builder return changed from `fig` to `(fig, meta)`; `page.py` threads `meta` into `build_js`.
@@ -438,7 +440,7 @@ figure.
 
 - `chart_calendar()` (`charts_production.py`) emits `data-date="{ds}"` on every `<rect
   class="hm-cell">` that has at least one logged activity that day — **including zero-distance
-  days** (e.g. RockClimbing, WeightTraining; opacity floors at 0.08 via the existing
+  days** (e.g. rock climbing, weight training; opacity floors at 0.08 via the existing
   `max(0.08, mi/max_mi)` clamp). Rest days (no activity) get no `data-date` and stay
   non-interactive. CSS: `.hm-cell[data-date] { cursor: pointer }`, and the existing hover-scale
   pop (`transform: scale(1.4)`) is scoped to `[data-date]` only so rest days don't look
@@ -1015,7 +1017,7 @@ Port the mock's floating chrome, restyled onto dashboard components:
 #### Edge cases
 - 20 indoor/blank stream files skipped; 25 activities without start_latlng: 5 have valid GPS and
   are drawn (classified by first stream point), 20 do not exist as drawable tracks.
-- Novelty point-blobs (Pickleball x11, IceSkate, SUP) decimate to ~2 points spanning meters —
+- Novelty point-blobs (pickleball x11, ice skate, stand-up paddling) decimate to ~2 points spanning meters —
   sub-pixel slate flecks at All zoom by design (round lineCap makes them dots at deep zoom).
 - Tracks with 2 identical points after decimation: draw anyway (invisible or dot — harmless).
 - A key-trip label box with zero contained trip tracks → drop that label silently (assert in
@@ -1657,12 +1659,14 @@ Two lines, plus a third only when a description exists:
   `--text-tertiary`, no wrap).
 - **Meta line** (Geist Mono 11px, `--text-secondary`): `{sport} · {dist_mi} mi · {pace}`, joined
   with " · ", each segment conditional (`dist_mi` omitted when falsy, `pace` when empty). Sport
-  shown raw (`Run`, `TrailRun`, `MountainBikeRide`) to match `renderActivity`'s own `d-date`
-  line, so a result and the panel it opens read identically.
+  is the friendly name in `a.label` ("Trail run", "Gravel ride", from `sport_name()`), the same
+  string `renderActivity`'s own `d-date` line shows, so a result and the panel it opens read
+  identically.
 - **Desc preview** (12px, `--text-secondary`, single-line ellipsis), rendered only when
   `a.desc` is truthy.
 
-Sport dot: `--running` (teal) for `Run`/`TrailRun`, `--mtb` (amber) for `MountainBikeRide`,
+Sport dot, by the sport family in `a.fam`: `--running` (teal) for `run`/`trail_run`, `--mtb`
+(amber) for `mtb` (mountain bike and gravel rides),
 `--other` (slate) otherwise — all three already defined in `:root` and `:root.light`.
 
 Matched substrings are wrapped in `<mark>` in both title and desc preview, built on this app's
@@ -1833,9 +1837,9 @@ plain DOM).
     .sort(function(a, b) { return a.date < b.date ? 1 : (a.date > b.date ? -1 : 0); });
   var TOTAL = ACT_LIST.length;
 
-  function dotClass(sport) {
-    return (sport === 'MountainBikeRide') ? 'act-search-dot-mtb'
-         : (sport === 'Run' || sport === 'TrailRun') ? 'act-search-dot-run'
+  function dotClass(fam) {
+    return (fam === 'mtb') ? 'act-search-dot-mtb'
+         : (fam === 'run' || fam === 'trail_run') ? 'act-search-dot-run'
          : 'act-search-dot-other';
   }
   function highlight(s, q) {
@@ -1877,7 +1881,7 @@ plain DOM).
     }
 
     list.innerHTML = hits.map(function(a) {
-      var metaParts = [esc(a.sport)];
+      var metaParts = [esc(a.label)];
       if (a.dist_mi > 0) metaParts.push(a.dist_mi.toFixed(1) + ' mi');
       if (a.pace) metaParts.push(esc(a.pace));
       var descHtml = a.desc
@@ -1885,7 +1889,7 @@ plain DOM).
         : '';
       return '<div class="act-search-row" data-id="' + a.id + '">'
         + '<div class="act-search-row-top">'
-        +   '<span class="act-search-dot ' + dotClass(a.sport) + '"></span>'
+        +   '<span class="act-search-dot ' + dotClass(a.fam) + '"></span>'
         +   '<span class="act-search-name">' + highlight(a.name, q) + '</span>'
         +   '<span class="act-search-date">' + a.date + '</span>'
         + '</div>'

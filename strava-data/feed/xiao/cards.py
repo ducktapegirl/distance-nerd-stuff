@@ -21,7 +21,8 @@ survives here only as a 2x6 mockup for the owner to reinstate or not.
 from datetime import date, datetime, timezone
 
 from nerd_common.format import mmss
-from nerd_common.sports import sport_label
+from nerd_common.sports import ANY_BIKE, FOOT, RUNNING, family_of
+from nerd_common.sports import family as sport_family
 
 from .. import fmt as F
 from .. import geo, journey
@@ -50,11 +51,13 @@ def _mk(cid, title, summary, kicker, b, pal):
 
 
 def _sport_glyph(sport):
-    if sport in ("Run", "TrailRun"):
+    """Glyph for a Strava sport type, by its group in nerd_common.sports."""
+    fam = sport_family(sport)
+    if fam in RUNNING:
         return S.glyph_runner
-    if sport in ("Walk", "Hike"):
+    if fam in FOOT:
         return S.glyph_walker
-    if sport in ("MountainBikeRide", "Ride", "EBikeRide"):
+    if fam in ANY_BIKE:
         return S.glyph_bike
     return None
 
@@ -307,7 +310,7 @@ def latest(b, o, pal=DEFAULT, demo=False):
     # The name rides in the masthead: on the Sticky the title carried it, and
     # here there is no other line to spare.
     c = _mk("latest", f"Last out — {a['name']}",
-            f"{mi:.1f} mi of {F.sport_activity(sport_label(a))} in "
+            f"{mi:.1f} mi of {F.sport_activity(a['sport_type'])} in "
             f"{int(moving // 60)}h {int(moving % 60):02d}m with {ft:,.0f} ft of climbing, "
             f"on {F.day(a['_date'])}.", a["name"], b, pal)
     L.route(c, r["path"], r["w"], r["h"], (PAD, L.BODY_TOP, 92, L.BODY_H), pal=pal,
@@ -476,7 +479,7 @@ def week_2004(b, o, pal=DEFAULT):
     now = [r for r in b["acts"] if r["_date"].isocalendar()[:2] == (year, week)]
     now_mi = sum(r["_mi"] for r in now)
     now_days = len({r["_date"] for r in now})
-    now_sports = len({r["sport_type"] for r in now})
+    now_sports = len({family_of(r) for r in now})
     c = _mk("week-2004", f"Week {week}: {then_mi:.0f} mi in {then_year}, "
                          f"{now_sports} sports now",
             f"The same ISO week, {year - then_year} years apart: {then_mi:.1f} run miles in "

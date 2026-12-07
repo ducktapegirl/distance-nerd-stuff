@@ -42,7 +42,8 @@ import math
 from collections import defaultdict
 from datetime import date
 
-from nerd_common.geometry import COLOR, FAMILY, bbox, fit, path, simplify, thin
+from nerd_common.geometry import COLOR, bbox, fit, path, simplify, thin
+from nerd_common.sports import art_family
 
 from .config import TILES
 
@@ -233,7 +234,7 @@ def strava_art(rows, *, tracks=None, size=480):
     n = cols * rowsn
     byfam = defaultdict(list)
     for r in keep:
-        byfam[FAMILY.get(r.get("sport_type", ""), "other")].append(r)
+        byfam[art_family(r)].append(r)
 
     def squarish(r):
         x0, y0, x1, y1 = bbox(tracks[r["id"]])
@@ -255,7 +256,7 @@ def strava_art(rows, *, tracks=None, size=480):
     cw, ch = w / cols, h / rowsn
     out = []
     for i, r in enumerate(picked):
-        fam = FAMILY.get(r.get("sport_type", ""), "other")
+        fam = art_family(r)
         pp = fit(thin(simplify(tracks[r["id"]], 6.0), 46),
                  (i % cols) * cw, (i // cols) * ch, cw, ch, pad=11 * k)
         out.append('  <path d="%s" fill="none" stroke="%s" stroke-width="%.2f" '

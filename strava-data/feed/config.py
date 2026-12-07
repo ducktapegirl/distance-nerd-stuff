@@ -55,8 +55,7 @@ FONT = "Helvetica, Arial, sans-serif"
 KM_TO_MI = 0.621371
 M_TO_FT  = 3.28084
 
-RUN_TYPES  = ("Run", "TrailRun")
-BIKE_TYPES = ("MountainBikeRide", "Ride", "EBikeRide")
+# Which sport types count as runs or bikes lives in nerd_common/sports.py.
 
 # Strava's sport_type values are API enums - "MountainBikeRide",
 # "WeightTraining" - and printing one on a card leaks a database value onto a

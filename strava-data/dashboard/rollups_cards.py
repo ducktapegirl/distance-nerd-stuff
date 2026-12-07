@@ -7,6 +7,8 @@ from collections import defaultdict
 import numpy as np
 import plotly.graph_objects as go
 
+from nerd_common.sports import MTB, RUNNING, family_of
+
 from .config import KM_TO_MI, MTB_EMOJI, M_TO_FT, PLOT_FONT_FAMILY, RUN_EMOJI
 from .charts_exploratory import X_ANN_BG, X_SLATE, _x_rgba
 from .charts_production import MTB_COLOR, RUN_COLOR
@@ -33,15 +35,16 @@ def _esc(s):
 
 
 def compute_seg_rollups(seg_efforts, act_by_id):
-    """Per-segment rollup keyed by segment_id. Groups Run+TrailRun -> 'Running',
-    MountainBikeRide -> 'MTB'; everything else ignored. `metric` holds the
+    """Per-segment rollup keyed by segment_id. Groups the RUNNING families ->
+    'Running' and the MTB family (mountain bike and gravel) -> 'MTB'
+    (nerd_common.sports); everything else ignored. `metric` holds the
     per-effort DISPLAY value (pace min/mi for Running, speed mph for MTB)."""
     roll = {}
     for e in seg_efforts:
         a  = act_by_id.get(str(e.get("activity_id", "")), {})
-        st = a.get("sport_type", "")
-        g  = ("Running" if st in ("Run", "TrailRun")
-              else "MTB" if st == "MountainBikeRide" else None)
+        fam = family_of(a)
+        g  = ("Running" if fam in RUNNING
+              else "MTB" if fam in MTB else None)
         if g is None:
             continue
         dist = mf(e.get("segment_distance_m")) or 0
@@ -331,8 +334,8 @@ def chart_seg_grade_vs_time(pairs):
 # ─── Stats ────────────────────────────────────────────────────────────────────
 
 def compute_stats(rows):
-    run_rows   = [r for r in rows if r["sport_type"] in ("Run", "TrailRun")]
-    mtb_rows   = [r for r in rows if r["sport_type"] == "MountainBikeRide"]
+    run_rows   = [r for r in rows if family_of(r) in RUNNING]
+    mtb_rows   = [r for r in rows if family_of(r) in MTB]
     run_dist   = sum((mf(r["distance_km"]) or 0) * KM_TO_MI for r in run_rows)
     mtb_dist   = sum((mf(r["distance_km"]) or 0) * KM_TO_MI for r in mtb_rows)
     total_elev = sum((mf(r["total_elevation_gain_m"]) or 0) * M_TO_FT for r in rows)

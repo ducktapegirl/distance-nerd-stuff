@@ -20,7 +20,7 @@ Every id and class is prefixed `co-`; theme is pure cascade. See
 import json
 
 from nerd_common.geometry import altitude, set_streams_dir
-from nerd_common.sports import sport_label
+from nerd_common.sports import sport_name
 
 from .art_year import prepare
 from .config import STREAMS_DIR
@@ -152,7 +152,7 @@ def art_contour_html(rows):
             % (d, R, L, _paint("co-bg"), d, _paint("co-line")))
         marks.append([a["name"], a["dt"].strftime("%d %b %Y"),
                       _feet(reliefs[a["id"]]), round(a["km"] * 0.621371, 1),
-                      sport_label(a)])
+                      sport_name(a["sport_type"])])
 
     # Ties break on index so every ordering is deterministic build to build.
     idxs = range(len(have))

@@ -8,7 +8,7 @@ from html import escape as html_escape
 
 import plotly.graph_objects as go
 
-from nerd_common.sports import sport_label as _sport_label
+from nerd_common.sports import MTB, RUNNING, families_of_list, family_of, sport_name, sport_names
 
 from .config import (
     BG_GLASS, BORDER_SUBTLE, FASTER, GRID, HIKE_COLOR,
@@ -83,11 +83,12 @@ def chart_calendar(rows):
     the scale — days at/above the cap saturate to full opacity. Both the Mileage
     (--accent fill) and Activity Type (dominant-sport fill) modes share this
     opacity."""
+    # Keyed by sport family (nerd_common.sports), so gravel rides paint as MTB.
     CAT_COLOR_HEX = {
-        "Run": SPORT_COLORS["Running"],
-        "TrailRun": TRAIL_RUN_COLOR,
-        "MountainBikeRide": SPORT_COLORS["MountainBikeRide"],
-        "Hike": HIKE_COLOR,
+        "run": SPORT_COLORS["Running"],
+        "trail_run": TRAIL_RUN_COLOR,
+        "mtb": SPORT_COLORS["MountainBikeRide"],
+        "hike": HIKE_COLOR,
     }
     OTHER_COLOR_HEX = SPORT_COLORS["Other"]
 
@@ -99,7 +100,8 @@ def chart_calendar(rows):
         km = mf(r["distance_km"]) or 0
         day_dist[ds]  += km
         day_count[ds] += 1
-        bucket = r["sport_type"] if r["sport_type"] in CAT_COLOR_HEX else "Other"
+        fam = family_of(r)
+        bucket = fam if fam in CAT_COLOR_HEX else "Other"
         day_cat_dist[ds][bucket] += km
 
     if not day_dist:
@@ -223,8 +225,8 @@ def chart_calendar(rows):
         f'{star_note}'
         '</div>'
     )
-    type_swatches = [("Running", CAT_COLOR_HEX["Run"]), ("Trail Running", CAT_COLOR_HEX["TrailRun"]),
-                      ("MTB", CAT_COLOR_HEX["MountainBikeRide"]), ("Hike", CAT_COLOR_HEX["Hike"]),
+    type_swatches = [("Running", CAT_COLOR_HEX["run"]), ("Trail Running", CAT_COLOR_HEX["trail_run"]),
+                      ("MTB", CAT_COLOR_HEX["mtb"]), ("Hike", CAT_COLOR_HEX["hike"]),
                       ("Other", OTHER_COLOR_HEX)]
     legend_type = (
         '<div class="hm-legend hm-legend-type" hidden>'
@@ -248,7 +250,7 @@ def chart_volume(rows):
         cat = sport_category(r["sport_type"])
         weekly[wk][cat] += (mf(r["distance_km"]) or 0) * KM_TO_MI
         if cat == "Other":
-            weekly_other_sports[wk].add(r["sport_type"])
+            weekly_other_sports[wk].add(sport_name(r["sport_type"]))
 
     all_weeks = sorted(weekly)
     if not all_weeks:
@@ -308,12 +310,8 @@ def chart_heartrate(rows):
         by_cat[cat]["x"].append(ds)
         by_cat[cat]["y"].append(hr)
         by_cat[cat]["ids"].append(r["id"])
-        raw = _sport_label(r)
-        sport_label = raw if cat == "Other" else SPORT_DISPLAY[cat]
-        if raw != r["sport_type"]:          # an aliased type keeps its own name
-            sport_label += f" · {raw}"
         by_cat[cat]["text"].append(
-            f"{r['name']}<br>{ds}<br>HR: {hr:.0f} bpm<br>{sport_label}"
+            f"{r['name']}<br>{ds}<br>HR: {hr:.0f} bpm<br>{sport_name(r['sport_type'])}"
         )
 
     fig = go.Figure()
@@ -353,7 +351,7 @@ def chart_pace(rows):
         by_cat[cat]["x"].append(ds)
         by_cat[cat]["y"].append(round(val, 3))
         by_cat[cat]["ids"].append(r["id"])
-        by_cat[cat]["text"].append(f"{r['name']}<br>{ds}<br>{label}<br>{r['sport_type']}")
+        by_cat[cat]["text"].append(f"{r['name']}<br>{ds}<br>{label}<br>{sport_name(r['sport_type'])}")
 
     fig = go.Figure()
     run_vals = []
@@ -422,7 +420,7 @@ def chart_elevation(rows):
         cat = sport_category(r["sport_type"])
         weekly[wk][cat] += (mf(r["total_elevation_gain_m"]) or 0) * M_TO_FT
         if cat == "Other":
-            weekly_other_sports[wk].add(r["sport_type"])
+            weekly_other_sports[wk].add(sport_name(r["sport_type"]))
 
     all_weeks = sorted(weekly)
     if not all_weeks:
@@ -459,9 +457,31 @@ def chart_elevation(rows):
     return fig
 
 
+# A segment's sports are every effort's sport_type (segments_summary.sport_types,
+# comma-joined). It is charted as Run when every effort was a run or trail run,
+# and as MTB when it holds a mountain-bike (or gravel) effort and nothing but bike
+# rides besides. Anything else -- hikes, snow, road-only rides, any e-bike
+# effort -- is left out. strava-data/qa.py (check_segment_prs_top20) recomputes
+# this rule independently, so change both together.
+_SEG_MTB_OK = MTB | {"ride"}
+
+
+def _seg_group(sport_types):
+    fams = families_of_list(sport_types)
+    if fams and fams <= RUNNING:
+        return "run"
+    if fams & MTB and fams <= _SEG_MTB_OK:
+        return "mtb"
+    return None
+
+
 def chart_segment_prs(segs):
-    valid = [s for s in segs if s.get("effort_count") and s.get("best_time_s")]
-    top20 = sorted(valid, key=lambda s: int(s["effort_count"]), reverse=True)[:20]
+    # Top 20 by effort count among the segments that can be charted, so a mixed
+    # or hike segment never takes a slot and leaves the chart a bar short. Ties
+    # break on segment id so the selection is the same every build.
+    valid = [s for s in segs if s.get("effort_count") and s.get("best_time_s")
+             and _seg_group(s.get("sport_types"))]
+    top20 = sorted(valid, key=lambda s: (-int(s["effort_count"]), int(s["segment_id"])))[:20]
     top20 = list(reversed(top20))  # bottom-to-top for horizontal bar
 
     all_times = [mf(s["best_time_s"]) or 0 for s in top20]
@@ -476,16 +496,16 @@ def chart_segment_prs(segs):
 
     fig = go.Figure()
     for sport_key, emoji, display_name in [
-        ("Run",              "🏃‍♀️", "Running"),
-        ("MountainBikeRide", "🚵‍♀️", "Mountain Bike Ride"),
+        ("run", "🏃‍♀️", "Running"),
+        ("mtb", "🚵‍♀️", "Mountain bike ride"),
     ]:
-        subset = [s for s in top20 if s.get("sport_types", "").strip() == sport_key]
+        subset = [s for s in top20 if _seg_group(s.get("sport_types")) == sport_key]
         if not subset:
             fig.add_trace(go.Bar(
                 x=[], y=[], orientation="h",
                 name=f"{emoji} {display_name}",
                 marker_color=SPORT_COLORS.get(
-                    "Running" if sport_key == "Run" else "MountainBikeRide", NEUTRAL
+                    "Running" if sport_key == "run" else "MountainBikeRide", NEUTRAL
                 ),
                 hoverinfo="text",
             ))
@@ -509,7 +529,7 @@ def chart_segment_prs(segs):
             for tr in trends
         ]
         texts = [
-            f"{s['segment_name']}<br>PR: {fmt_seg_time(bt)}<br>Efforts: {c}<br>Trend: {tr:+.1f}s<br>Sport: {s.get('sport_types_raw') or s.get('sport_types','')}"
+            f"{s['segment_name']}<br>PR: {fmt_seg_time(bt)}<br>Efforts: {c}<br>Trend: {tr:+.1f}s<br>Sport: {sport_names(s.get('sport_types'))}"
             for s, bt, c, tr in zip(subset, times, counts, trends)
         ]
         fig.add_trace(go.Bar(
@@ -545,13 +565,14 @@ MTB_COLOR   = SPORT_COLORS["MountainBikeRide"]  # amber #f59e0b
 
 def chart_run_pace_vs_hr(rows):
     by = {
-        "Run":      {"x": [], "y": [], "text": []},
-        "TrailRun": {"x": [], "y": [], "text": []},
+        "run":      {"x": [], "y": [], "text": []},
+        "trail_run": {"x": [], "y": [], "text": []},
     }
     for r in rows:
-        st = r.get("sport_type", "")
-        if st not in ("Run", "TrailRun"):
+        fam = family_of(r)
+        if fam not in RUNNING:
             continue
+        st = fam                                   # the series key (a family)
         km    = mf(r["distance_km"]) or 0
         if km < 1.5:
             continue
@@ -564,16 +585,16 @@ def chart_run_pace_vs_hr(rows):
         by[st]["x"].append(hr)
         by[st]["y"].append(round(pace, 4))
         by[st]["text"].append(
-            f"{r['name']}<br>{ds}<br>{st}<br>"
+            f"{r['name']}<br>{ds}<br>{sport_name(r['sport_type'])}<br>"
             f"Pace: {fmt_pace(pace)}/mi<br>HR: {hr:.0f} bpm"
         )
 
     fig = go.Figure()
-    colors  = {"Run": RUN_COLOR, "TrailRun": TRAIL_COLOR}
-    labels  = {"Run": "Running", "TrailRun": "Trail Running"}
+    colors  = {"run": RUN_COLOR, "trail_run": TRAIL_COLOR}
+    labels  = {"run": "Running", "trail_run": "Trail Running"}
     r2_entries = []
 
-    for st in ("Run", "TrailRun"):
+    for st in ("run", "trail_run"):
         d = by[st]
         if not d["x"]:
             continue
@@ -587,10 +608,10 @@ def chart_run_pace_vs_hr(rows):
             hovertext=ts, hoverinfo="text",
         ))
         r2 = _add_regression_line(fig, xs, ys, colors[st])
-        yp = 0.15 if st == "Run" else 0.05
+        yp = 0.15 if st == "run" else 0.05
         r2_entries.append((r2, colors[st], 0.98, yp))
 
-    all_y = by["Run"]["y"] + by["TrailRun"]["y"]
+    all_y = by["run"]["y"] + by["trail_run"]["y"]
     tv, tt = _pace_ticks(all_y)
 
     tidy_dark(fig)
@@ -618,17 +639,18 @@ def chart_run_hr_vs_temp(rows):
     visibility arrays are computed here and applied verbatim by the JS (no
     hard-coded indices). 3 annotations (fixed slots): Run R² (0), TrailRun R² (1),
     sample-size caveat (2)."""
-    colors = {"Run": RUN_COLOR, "TrailRun": TRAIL_COLOR}
-    labels = {"Run": "Running", "TrailRun": "Trail Running"}
+    colors = {"run": RUN_COLOR, "trail_run": TRAIL_COLOR}
+    labels = {"run": "Running", "trail_run": "Trail Running"}
 
     def collect(metric):
-        by = {"Run": {"x": [], "y": [], "text": []},
-              "TrailRun": {"x": [], "y": [], "text": []}}
+        by = {"run": {"x": [], "y": [], "text": []},
+              "trail_run": {"x": [], "y": [], "text": []}}
         tlabel = "Apparent temp" if metric == "apparent_temp_c" else "Temp"
         for r in rows:
-            st = r.get("sport_type", "")
-            if st not in ("Run", "TrailRun"):
+            fam = family_of(r)
+            if fam not in RUNNING:
                 continue
+            st = fam                                   # the series key (a family)
             km = mf(r["distance_km"]) or 0
             if km < 1.5:
                 continue
@@ -641,7 +663,7 @@ def chart_run_hr_vs_temp(rows):
             by[st]["x"].append(round(tf, 1))
             by[st]["y"].append(hr)
             by[st]["text"].append(
-                f"{r['name']}<br>{ds}<br>{st}<br>"
+                f"{r['name']}<br>{ds}<br>{sport_name(r['sport_type'])}<br>"
                 f"{tlabel}: {tf:.0f}°F<br>HR: {hr:.0f} bpm"
             )
         return by
@@ -651,8 +673,8 @@ def chart_run_hr_vs_temp(rows):
     def add_view(by, visible):
         """Add scatter + regression per sport. Returns (n_traces, {sport: r2},
         n_points, all_x, all_y)."""
-        nt, r2s, npts, axx, ayy = 0, {"Run": None, "TrailRun": None}, 0, [], []
-        for st in ("Run", "TrailRun"):
+        nt, r2s, npts, axx, ayy = 0, {"run": None, "trail_run": None}, 0, [], []
+        for st in ("run", "trail_run"):
             d = by[st]
             if not d["x"]:
                 continue
@@ -702,12 +724,12 @@ def chart_run_hr_vs_temp(rows):
     # by index. Default text = air-temp view; caveat is blank for air.
     DARK_PILL = "rgba(13,17,23,0.65)"  # themed in light mode via a CSS rule in template.py
     annotations = [
-        dict(x=0.98, y=0.95, xref="paper", yref="paper", text=r2txt(r2_air["Run"]),
+        dict(x=0.98, y=0.95, xref="paper", yref="paper", text=r2txt(r2_air["run"]),
              showarrow=False, xanchor="right", yanchor="top", bgcolor="rgba(0,0,0,0)",
-             font=dict(color=colors["Run"], size=10, family=PLOT_FONT_FAMILY)),
-        dict(x=0.98, y=0.85, xref="paper", yref="paper", text=r2txt(r2_air["TrailRun"]),
+             font=dict(color=colors["run"], size=10, family=PLOT_FONT_FAMILY)),
+        dict(x=0.98, y=0.85, xref="paper", yref="paper", text=r2txt(r2_air["trail_run"]),
              showarrow=False, xanchor="right", yanchor="top", bgcolor="rgba(0,0,0,0)",
-             font=dict(color=colors["TrailRun"], size=10, family=PLOT_FONT_FAMILY)),
+             font=dict(color=colors["trail_run"], size=10, family=PLOT_FONT_FAMILY)),
         dict(x=0.5, y=-0.20, xref="paper", yref="paper", text="",
              showarrow=False, xanchor="center", yanchor="top", bgcolor=DARK_PILL,
              font=dict(color=TEXT_SECONDARY, size=10, family=PLOT_FONT_FAMILY)),
@@ -726,30 +748,31 @@ def chart_run_hr_vs_temp(rows):
     )
     meta = dict(
         air_vis=air_vis, app_vis=app_vis, trace_idx=list(range(n_air + n_app)),
-        air_anns=[r2txt(r2_air["Run"]), r2txt(r2_air["TrailRun"]), ""],
-        app_anns=[r2txt(r2_app["Run"]), r2txt(r2_app["TrailRun"]), caveat],
+        air_anns=[r2txt(r2_air["run"]), r2txt(r2_air["trail_run"]), ""],
+        app_anns=[r2txt(r2_app["run"]), r2txt(r2_app["trail_run"]), caveat],
     )
     return fig, meta
 
 
 # ─── Segment data preparation ─────────────────────────────────────────────────
 
-def _seg_effort_points(seg_efforts, act_by_id, tort_map,
-                       sport_filter, exclude_sports=("EBikeRide",)):
+def _seg_effort_points(seg_efforts, act_by_id, tort_map, group):
     """
     Build lists for segment scatter plots.
 
-    sport_filter : tuple of sport_type strings to include, e.g. ("Run","TrailRun")
-    Returns dict keyed by sport_type → {paces, hrs, grades, torts, texts}
+    group : a set of sport families from nerd_common.sports, e.g. RUNNING or MTB
+            (e-bike rides are their own family, so MTB leaves them out)
+    Returns dict keyed by family ("run", "trail_run", "mtb") →
+    {paces, hrs, grades, torts, texts}
     """
-    out = {st: {"paces": [], "hrs": [], "grades": [], "torts": [], "texts": []}
-           for st in sport_filter}
+    out = {fam: {"paces": [], "hrs": [], "grades": [], "torts": [], "texts": []}
+           for fam in group}
 
     for e in seg_efforts:
         aid   = str(e.get("activity_id", ""))
         act   = act_by_id.get(aid, {})
-        sport = act.get("sport_type", "")
-        if sport not in sport_filter or sport in exclude_sports:
+        sport = family_of(act)
+        if sport not in group:
             continue
 
         dist_m  = mf(e.get("segment_distance_m")) or 0
@@ -764,7 +787,7 @@ def _seg_effort_points(seg_efforts, act_by_id, tort_map,
             continue
 
         # Pace / speed
-        if sport == "MountainBikeRide":
+        if sport in MTB:
             pace = (dist_m / elapsed) * 3.6 * KM_TO_MI   # mph
             pace_label = f"{pace:.1f} mph"
         else:
@@ -773,7 +796,7 @@ def _seg_effort_points(seg_efforts, act_by_id, tort_map,
 
         tort = tort_map.get(sid)
 
-        parts = [f"{name}", f"{ds}", _sport_label(act), f"Pace: {pace_label}"]
+        parts = [f"{name}", f"{ds}", sport_name(act.get("sport_type")), f"Pace: {pace_label}"]
         if grade is not None:
             parts.append(f"Grade: {grade:.1f}%")
         if hr:
@@ -843,8 +866,8 @@ def _scatter_two_axis(x_label, y_label,
 # ── 3. Running segments: pace vs tortuosity ───────────────────────────────────
 
 def chart_run_seg_pace_vs_tortuosity(seg_data):
-    run   = seg_data.get("Run",      {})
-    trail = seg_data.get("TrailRun", {})
+    run   = seg_data.get("run",      {})
+    trail = seg_data.get("trail_run", {})
     all_y = [y for y in run["paces"] + trail["paces"] if y]
     tv, tt = _pace_ticks(all_y)
     return _scatter_two_axis(
@@ -863,8 +886,8 @@ def chart_run_seg_pace_vs_tortuosity(seg_data):
 # ── 4. Running segments: pace vs grade ───────────────────────────────────────
 
 def chart_run_seg_pace_vs_grade(seg_data):
-    run   = seg_data.get("Run",      {})
-    trail = seg_data.get("TrailRun", {})
+    run   = seg_data.get("run",      {})
+    trail = seg_data.get("trail_run", {})
     all_y = [y for y in run["paces"] + trail["paces"] if y]
     tv, tt = _pace_ticks(all_y)
     return _scatter_two_axis(
@@ -883,8 +906,8 @@ def chart_run_seg_pace_vs_grade(seg_data):
 # ── 5. Running segments: HR vs grade ─────────────────────────────────────────
 
 def chart_run_seg_hr_vs_grade(seg_data):
-    run   = seg_data.get("Run",      {})
-    trail = seg_data.get("TrailRun", {})
+    run   = seg_data.get("run",      {})
+    trail = seg_data.get("trail_run", {})
     return _scatter_two_axis(
         x_label="Segment Grade (%)",
         y_label="Avg Heart Rate (bpm)",
@@ -899,7 +922,7 @@ def chart_run_seg_hr_vs_grade(seg_data):
 # ── 6. MTB segments: pace vs tortuosity ──────────────────────────────────────
 
 def chart_mtb_seg_pace_vs_tortuosity(seg_data):
-    mtb = seg_data.get("MountainBikeRide", {})
+    mtb = seg_data.get("mtb", {})
     return _scatter_two_axis(
         x_label="Tortuosity (path length / straight-line distance)",
         y_label="Speed (mph)",
@@ -913,7 +936,7 @@ def chart_mtb_seg_pace_vs_tortuosity(seg_data):
 # ── 7. MTB segments: pace vs grade ────────────────────────────────────────────
 
 def chart_mtb_seg_pace_vs_grade(seg_data):
-    mtb = seg_data.get("MountainBikeRide", {})
+    mtb = seg_data.get("mtb", {})
     return _scatter_two_axis(
         x_label="Segment Grade (%)",
         y_label="Speed (mph)",
@@ -927,7 +950,7 @@ def chart_mtb_seg_pace_vs_grade(seg_data):
 # ── 8. MTB segments: HR vs grade ─────────────────────────────────────────────
 
 def chart_mtb_seg_hr_vs_grade(seg_data):
-    mtb = seg_data.get("MountainBikeRide", {})
+    mtb = seg_data.get("mtb", {})
     return _scatter_two_axis(
         x_label="Segment Grade (%)",
         y_label="Avg Heart Rate (bpm)",

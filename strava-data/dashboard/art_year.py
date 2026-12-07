@@ -23,7 +23,8 @@ from collections import defaultdict
 from datetime import date, datetime
 
 from nerd_common.geometry import path, set_streams_dir, simplify, track
-from nerd_common.sports import canonicalize, sport_label
+from nerd_common.sports import FAMILY as SPORT_FAMILY
+from nerd_common.sports import art_family, sport_name
 
 from .config import DATA_DIR, STREAMS_DIR
 
@@ -33,19 +34,11 @@ from .config import DATA_DIR, STREAMS_DIR
 # injection because it is an installed package with no notion of repo layout.
 set_streams_dir(STREAMS_DIR)
 
-# Five families. The poster keeps six and splits snow by direction of travel
+# Five palette families, from nerd_common.sports.art_family (shared with the
+# landing tile). The poster keeps six and splits snow by direction of travel
 # (downhill against nordic); here all snow is one family, and skating -- which
 # the poster groups with nordic -- sits in "other", so a color is not spent on
 # a handful of activities across three years.
-FAMILY = {
-    "Run": "run", "TrailRun": "run",
-    "MountainBikeRide": "mtb", "Ride": "mtb", "EBikeRide": "mtb",
-    "Hike": "foot", "Walk": "foot",
-    "AlpineSki": "snow", "Snowboard": "snow", "NordicSki": "snow",
-    "IceSkate": "other", "RockClimbing": "other", "WeightTraining": "other",
-    "Workout": "other", "Pickleball": "other", "StandUpPaddling": "other",
-    "Pilates": "other",
-}
 # Which activity wins when two share a calendar day and therefore an angle.
 # Higher paints later, so it ends up on top and is what the pointer reaches.
 PRIORITY = {"run": 3, "mtb": 3, "foot": 2, "snow": 2, "other": 1}
@@ -88,9 +81,9 @@ def prepare(rows):
     for r in rows:
         r = dict(r)
         r["dt"] = datetime.strptime(r["start_date_local"], "%Y-%m-%d %H:%M:%S")
-        if r["sport_type"] not in FAMILY:
+        if r["sport_type"] not in SPORT_FAMILY:
             UNMAPPED.add(r["sport_type"])
-        r["fam"] = FAMILY.get(r["sport_type"], "other")
+        r["fam"] = art_family(r)
         r["km"] = float(r["distance_km"] or 0)
         r["min"] = float(r["moving_time_min"] or 0)
         r["yr"] = r["dt"].year
@@ -104,7 +97,7 @@ def load(year=None):
     with open(os.path.join(DATA_DIR, "activities.csv"), encoding="utf-8-sig") as f:
         rows = [r for r in csv.DictReader(f)
                 if year is None or r["start_date_local"].startswith(str(year))]
-    return prepare(canonicalize(rows))
+    return prepare(rows)
 
 
 def load_tracks(acts):
@@ -542,7 +535,7 @@ def art_fragment(rows):
                 "yr": y, "y": a["dt"].timetuple().tm_yday - 1,
                 "mi": round(a["km"] * 0.621371, 2), "t": round(a["min"], 1),
                 "ft": round(float(a.get("total_elevation_gain_m") or 0) * 3.28084),
-                "f": a["fam"], "sp": sport_label(a),
+                "f": a["fam"], "sp": sport_name(a["sport_type"]),
             }
 
     layers = "\n".join(year_layer(years[y], tracks, y, scale) for y in sorted(years))

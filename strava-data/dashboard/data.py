@@ -7,28 +7,27 @@ from datetime import datetime, timedelta
 from nerd_common.format import fmt_pace, mmss
 from nerd_common.format import maybe_float as mf
 from nerd_common.segments import drop_excluded
-from nerd_common.sports import canonical_sport_list, canonicalize
+from nerd_common.sports import MTB, RUNNING, family, family_of
 
 from .config import ACT_CSV, KM_TO_MI, M_TO_FT, SEG_CSV, SEG_EFF_CSV
 
 
 def load_activities():
-    """Activity rows with aliased sport types folded (nerd_common.sports):
-    ``sport_type`` is the canonical sport, ``sport_type_raw`` Strava's own."""
+    """Activity rows exactly as the CSV has them. ``sport_type`` is Strava's own
+    value; group through ``nerd_common.sports`` and name through ``sport_name``."""
     with open(ACT_CSV, encoding="utf-8-sig") as f:
-        return canonicalize(list(csv.DictReader(f)))
+        return list(csv.DictReader(f))
 
 def load_segments():
     with open(SEG_CSV, encoding="utf-8-sig") as f:
-        rows = drop_excluded(csv.DictReader(f))
-    for r in rows:
-        r["sport_types_raw"] = r.get("sport_types", "")
-        r["sport_types"] = canonical_sport_list(r["sport_types_raw"])
-    return rows
+        return drop_excluded(csv.DictReader(f))
 
 def sport_category(sport_type):
-    if sport_type in ("Run", "TrailRun"):  return "Running"
-    if sport_type == "MountainBikeRide":   return "MountainBikeRide"
+    """The dashboard's three chart categories, by sport family: Running
+    (nerd_common.sports.RUNNING), MountainBikeRide (MTB, gravel included), Other."""
+    fam = family(sport_type)
+    if fam in RUNNING:  return "Running"
+    if fam in MTB:      return "MountainBikeRide"
     return "Other"
 
 def week_start(date_str):
@@ -49,7 +48,7 @@ def load_segment_efforts():
     if not os.path.exists(SEG_EFF_CSV):
         return []
     with open(SEG_EFF_CSV, encoding="utf-8-sig") as f:
-        return canonicalize(drop_excluded(csv.DictReader(f)))
+        return drop_excluded(csv.DictReader(f))
 
 def activity_dict(rows):
     """Return activities keyed by string ID."""
@@ -57,12 +56,13 @@ def activity_dict(rows):
 
 
 # ─── All-time records (calendar marks + detail-panel chips) ─────────────────
-# One family per mark set. Bike is MountainBikeRide only, matching the rest of
-# the dashboard's MTB convention; Run folds TrailRun in.
+# One mark set per group of sport families (nerd_common.sports). Bike is the
+# MTB group (mountain bike and gravel rides), matching the rest of the
+# dashboard's MTB convention; Run folds trail runs in.
 RECORD_FAMILIES = (
-    ("run",  "run",       ("Run", "TrailRun")),
-    ("bike", "bike ride", ("MountainBikeRide",)),
-    ("hike", "hike",      ("Hike",)),
+    ("run",  "run",       RUNNING),
+    ("bike", "bike ride", MTB),
+    ("hike", "hike",      frozenset({"hike"})),
 )
 
 
@@ -73,8 +73,8 @@ def activity_records(rows):
     never hold a record; ties go to the earliest activity (then lowest id) so
     the result is deterministic."""
     out = {}
-    for fam, noun, types in RECORD_FAMILIES:
-        fam_rows = [r for r in rows if r.get("sport_type") in types]
+    for fam, noun, group in RECORD_FAMILIES:
+        fam_rows = [r for r in rows if family_of(r) in group]
         for metric, col in (("dist", "distance_km"), ("elev", "total_elevation_gain_m")):
             cands = [(mf(r.get(col)) or 0, r) for r in fam_rows]
             cands = [(v, r) for v, r in cands if v > 0]

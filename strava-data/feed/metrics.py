@@ -11,16 +11,16 @@ import csv
 import json
 import os
 import re
-from collections import Counter
+from collections import Counter, defaultdict
 from datetime import date, datetime, timedelta
 
 from nerd_common.format import maybe_float as mf
 from nerd_common.segments import drop_excluded
-from nerd_common.sports import canonicalize
+from nerd_common.sports import ANY_BIKE, RUNNING, family_of
 
 from .config import (
-    ACT_CSV, ATHLETE_JSON, BIKE_TYPES, GEAR_JSON, KM_TO_MI, M_TO_FT,
-    RUN_TYPES, RUNLOG_CSV, SEG_CSV, SEG_EFF_CSV, STREAMS_DIR,
+    ACT_CSV, ATHLETE_JSON, GEAR_JSON, KM_TO_MI, M_TO_FT,
+    RUNLOG_CSV, SEG_CSV, SEG_EFF_CSV, STREAMS_DIR,
 )
 
 # A shoe with no notification_distance set still deserves a replacement bar.
@@ -61,10 +61,10 @@ def _read_runlog():
 def load():
     """Load everything the cards need, once, into one bundle.
 
-    Aliased sport types are folded here (nerd_common.sports): every card's
-    ``sport_type`` is the canonical sport, ``sport_type_raw`` Strava's own, so a
-    gravel ride is a bike everywhere and still named "gravel" where it's named."""
-    acts = canonicalize(_read_csv(ACT_CSV))
+    ``sport_type`` stays Strava's own value; cards group through
+    ``nerd_common.sports`` (``is_run``/``is_bike`` here) and name sports with
+    ``fmt.sport``, so a gravel ride is a bike everywhere and still "gravel"."""
+    acts = _read_csv(ACT_CSV)
     for r in acts:
         r["_dt"] = datetime.strptime(r["start_date_local"], "%Y-%m-%d %H:%M:%S")
         r["_date"] = r["_dt"].date()
@@ -74,8 +74,7 @@ def load():
 
     # Excluded segments (nerd_common.segments) never reach a card.
     segs = drop_excluded(_read_csv(SEG_CSV)) if os.path.exists(SEG_CSV) else []
-    efforts = (canonicalize(drop_excluded(_read_csv(SEG_EFF_CSV)))
-               if os.path.exists(SEG_EFF_CSV) else [])
+    efforts = drop_excluded(_read_csv(SEG_EFF_CSV)) if os.path.exists(SEG_EFF_CSV) else []
     runlog = _read_runlog()
 
     with open(GEAR_JSON, encoding="utf-8") as f:
@@ -105,11 +104,11 @@ def activity_by_id(acts):
 
 
 def is_run(r):
-    return r["sport_type"] in RUN_TYPES
+    return family_of(r) in RUNNING
 
 
 def is_bike(r):
-    return r["sport_type"] in BIKE_TYPES
+    return family_of(r) in ANY_BIKE
 
 
 def window(acts, asof, days):
@@ -378,9 +377,15 @@ def complete_months(months, asof):
 
 
 def sport_split(acts, asof, days=365):
-    """Activity counts by sport in a trailing window, biggest first."""
-    c = Counter(r["sport_type"] for r in window(acts, asof, days))
-    return c.most_common()
+    """Activity counts by sport family in a trailing window, biggest first, as
+    ``(sport_type, n)``: each family is named by its most common sport type, so
+    gravel rides count toward "Mountain bike" rather than a bar of their own."""
+    rows = window(acts, asof, days)
+    c = Counter(family_of(r) for r in rows)
+    members = defaultdict(Counter)
+    for r in rows:
+        members[family_of(r)][r["sport_type"]] += 1
+    return [(members[f].most_common(1)[0][0], n) for f, n in c.most_common()]
 
 
 def hour_histogram(acts):
@@ -608,8 +613,7 @@ def segment_pace_by_grade(efforts, act_by_id):
         act = act_by_id.get(str(e["activity_id"]))
         if not act:
             continue
-        sport = act["sport_type"]
-        group = "run" if sport in RUN_TYPES else ("bike" if sport in BIKE_TYPES else None)
+        group = "run" if is_run(act) else ("bike" if is_bike(act) else None)
         dist = mf(e["segment_distance_m"])
         secs = mf(e["elapsed_time_s"])
         grade = mf(e["segment_avg_grade"])
@@ -876,12 +880,13 @@ _SUFFER_WORDS = [(30, "easy"), (60, "steady"), (100, "hard"), (150, "brutal"),
 # same templates scan whatever the sport. Anything missing - a sport Strava adds
 # later - is a "sesh", never a "run": the old fallback called a Halloween walk
 # a run.
+# Keyed by sport family (nerd_common.sports.FAMILY), so a gravel ride is a "ride".
 _HAIKU_SPORT = {
-    "Run": "run", "TrailRun": "run", "Walk": "walk", "Hike": "hike",
-    "Ride": "ride", "MountainBikeRide": "ride", "EBikeRide": "ride",
-    "AlpineSki": "ride", "Snowboard": "ride", "NordicSki": "ski",
-    "RockClimbing": "climb", "IceSkate": "skate", "StandUpPaddling": "float",
-    "Pickleball": "game", "Pilates": "class", "WeightTraining": "workout",
+    "run": "run", "trail_run": "run", "walk": "walk", "hike": "hike",
+    "ride": "ride", "mtb": "ride", "ebike": "ride",
+    "alpine": "ride", "snowboard": "ride", "nordic": "ski",
+    "climb": "climb", "skate": "skate", "paddle": "float",
+    "pickleball": "game", "pilates": "class", "weights": "workout",
 }
 _HAIKU_SPORT_DEFAULT = "sesh"
 
@@ -893,11 +898,11 @@ _LIFT_EVIDENCE = re.compile(
 
 
 def _haiku_sport(act):
-    st = act.get("sport_type")
-    if st == "Workout":
+    fam = family_of(act)
+    if fam == "workout":
         text = f"{act.get('name') or ''} {act.get('description') or ''}"
         return "lift" if _LIFT_EVIDENCE.search(text) else _HAIKU_SPORT_DEFAULT
-    return _HAIKU_SPORT.get(st, _HAIKU_SPORT_DEFAULT)
+    return _HAIKU_SPORT.get(fam, _HAIKU_SPORT_DEFAULT)
 
 
 def _time_of_day(act):

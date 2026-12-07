@@ -46,19 +46,8 @@ def set_streams_dir(path):
     STREAMS_DIR = path
 
 
-# Five sport families. The poster keeps six and splits snow by direction of
-# travel; here all snow is one family and skating sits in "other", so a color
-# is not spent on a handful of activities.
-FAMILY = {
-    "Run": "run", "TrailRun": "run",
-    "MountainBikeRide": "mtb", "Ride": "mtb", "EBikeRide": "mtb",
-    "Hike": "foot", "Walk": "foot",
-    "AlpineSki": "snow", "Snowboard": "snow", "NordicSki": "snow",
-    "IceSkate": "other", "RockClimbing": "other", "WeightTraining": "other",
-    "Workout": "other", "Pickleball": "other", "StandUpPaddling": "other",
-    "Pilates": "other",
-}
-
+# One color per palette family (run / mtb / foot / snow / other). Which sport
+# is in which family is nerd_common.sports.art_family -- the one sport table.
 COLOR = {"run": "#2dd4bf", "mtb": "#f59e0b", "foot": "#a3e635",
          "snow": "#60a5fa", "other": "#f472b6"}
 

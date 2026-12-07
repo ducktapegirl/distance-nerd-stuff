@@ -45,6 +45,9 @@ SERIF = "Georgia, 'Times New Roman', serif"
 SANS = "'Helvetica Neue', Helvetica, Arial, sans-serif"
 
 # --- sport families -----------------------------------------------------------
+# Deliberately its own table, not nerd_common/sports.py, and without GravelRide: this is a
+# standalone 2025 print tool, and the owner has chosen to leave it as is (CLAUDE.md, "Known
+# and deliberately left alone").
 # A family is one color and one legend figure, so the split is by how a route *looks and
 # reads*, not by Strava's enum:
 #   * Ride / EBikeRide are absent — cycling on this poster means mountain biking.

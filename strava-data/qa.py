@@ -15,6 +15,7 @@ from dashboard.config import OUT_HTML
 from dashboard.data import load_activities
 from dashboard.charts_places import _passport_data, _away_clusters, _peaks_data
 from nerd_common.segments import EXCLUDED_SEGMENTS
+from nerd_common.sports import family as _sport_family
 from dashboard.art_year import prepare as _art_prepare, scale_of as _art_scale_of, year_layer as _art_year_layer
 
 # ---------------------------------------------------------------------------
@@ -456,11 +457,11 @@ def check_calendar_record_marks(rows, html):
     star is gone.
     """
     from html import unescape
-    fams = {"run": ("Run", "TrailRun"), "bike ride": ("MountainBikeRide",),
-            "hike": ("Hike",)}
+    # Groups of sport families (nerd_common.sports): gravel rides are "mtb".
+    fams = {"run": {"run", "trail_run"}, "bike ride": {"mtb"}, "hike": {"hike"}}
     want = {}   # date -> set of "metric:value"
     for noun, types in fams.items():
-        fr = [r for r in rows if r["sport_type"] in types]
+        fr = [r for r in rows if _sport_family(r["sport_type"]) in types]
         for metric, col in (("dist", "distance_km"), ("elev", "total_elevation_gain_m")):
             vals = [(float(r[col] or 0), r["start_date_local"][:10], int(r["id"])) for r in fr]
             vals = [v for v in vals if v[0] > 0]
@@ -490,6 +491,153 @@ def check_calendar_record_marks(rows, html):
     return True, "%d record(s) on %d day(s) match the CSV" % (n, len(want))
 
 
+# ---------------------------------------------------------------------------
+# GROUP — Sports: one family table, friendly names
+# ---------------------------------------------------------------------------
+
+_REPO = Path(__file__).resolve().parent.parent
+# Every module that groups activities by sport. nerd_common/sports.py is the one
+# place a Strava sport type may be compared to a literal, so it is not scanned.
+_SPORT_LINT_DIRS = ("strava-data/dashboard", "strava-data/feed", "landing")
+
+
+def _plotly_specs(html):
+    """{div_id: spec} for every lazily rendered Plotly chart on the page."""
+    import json
+    out = {}
+    for div_id, payload in re.findall(
+            r'<script type="application/json" data-plotly-spec="([^"]+)">(.*?)</script>',
+            html, re.S):
+        out[div_id] = json.loads(payload.replace("<\\/", "</"))
+    return out
+
+
+def _act_data(html):
+    import json
+    m = re.search(r"var ACT_DATA\s*=\s*(\{.*?\});\n", html, re.S)
+    return json.loads(m.group(1)) if m else None
+
+
+def check_sport_grouping_uses_family_table(rows, html):
+    """
+    Sport grouping goes through nerd_common.sports (FAMILY + named groups), never
+    through a sport-type literal: a hand-written ("Run", "TrailRun") or
+    == "MountainBikeRide" is how GravelRide was missed everywhere at once. Lint
+    the grouping modules (Python and the page JS in template.py) for a Strava
+    sport type compared with ==, !=, === or in, then confirm the built page
+    gives every activity the family the table assigns it.
+    """
+    from nerd_common.sports import FAMILY
+    names = "|".join(sorted(FAMILY, key=len, reverse=True))
+    cmp_lit = re.compile(r"""(==|!=)=?\s*["'](%s)["']""" % names)
+    in_lit = re.compile(r"""\bin\s*[\(\[\{]\s*["'](%s)["']""" % names)
+    in_const = re.compile(r"""sport_type["']\]?\)?\s*(not\s+)?in\s+[A-Z_]*(_TYPES|_SPORTS)\b""")
+    hits = []
+    for d in _SPORT_LINT_DIRS:
+        for path in sorted((_REPO / d).rglob("*.py")):
+            for i, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+                code = line.split("#", 1)[0] if not line.lstrip().startswith(("'", '"')) else line
+                if cmp_lit.search(code) or in_lit.search(code) or in_const.search(code):
+                    hits.append("%s:%d" % (path.relative_to(_REPO).as_posix(), i))
+    if hits:
+        return False, "sport type compared to a literal (use nerd_common.sports): " + ", ".join(hits[:8])
+
+    acts = _act_data(html)
+    if acts is None:
+        return False, "ACT_DATA not found in the built page"
+    wrong = [r["id"] for r in rows
+             if str(r["id"]) in acts and acts[str(r["id"])].get("fam") != _sport_family(r["sport_type"])]
+    if wrong:
+        return False, "ACT_DATA family disagrees with FAMILY for: " + ", ".join(wrong[:8])
+    return True, "no sport-type literals in %d dirs; %d activities grouped by FAMILY" % (
+        len(_SPORT_LINT_DIRS), len(acts))
+
+
+def check_no_raw_sport_names(rows, html):
+    """
+    No Strava enum ("TrailRun", "GravelRide") reaches text a person reads: the
+    detail-panel / search labels in ACT_DATA, and every chart's hover text,
+    text labels and legend names. One-word types (Run, Hike) are their own
+    friendly name, so only multi-word types are looked for.
+    """
+    camel = sorted({r["sport_type"] for r in rows
+                    if len(re.findall(r"[A-Z][a-z]+", r["sport_type"])) > 1})
+    if not camel:
+        return True, "no multi-word sport types in the data"
+    pat = re.compile(r"\b(%s)\b" % "|".join(camel))
+    found = {}
+
+    def scan(where, text):
+        if isinstance(text, str):
+            for m in pat.findall(text):
+                found.setdefault(m, where)
+        elif isinstance(text, (list, tuple)):
+            for t in text:
+                scan(where, t)
+
+    acts = _act_data(html) or {}
+    for a in acts.values():
+        scan("ACT_DATA label", a.get("label"))
+    for div_id, spec in _plotly_specs(html).items():
+        for tr in spec.get("data", []):
+            for key in ("text", "hovertext", "name"):
+                scan(div_id, tr.get(key))
+    if found:
+        return False, "raw sport type shown: " + ", ".join(
+            "%s in %s" % (k, v) for k, v in sorted(found.items()))
+    return True, "%d multi-word sport type(s) absent from labels and %d charts" % (
+        len(camel), len(_plotly_specs(html)))
+
+
+def check_segment_prs_top20(rows, html):
+    """
+    The Top-20 segments chart shows the 20 most-ridden/-run segments that it can
+    chart, and no fewer. Recomputed here from the raw segments_summary.csv: a
+    segment is Run when every effort's family is run/trail_run, MTB when it holds
+    an mtb effort (mountain bike or gravel) and nothing but mtb/ride besides;
+    ties break on segment id. Until this check, mixed lists such as
+    "GravelRide,MountainBikeRide" or "Run,TrailRun" silently dropped bars.
+    """
+    import csv
+    from dashboard.config import SEG_CSV
+    from nerd_common.segments import drop_excluded
+    with open(SEG_CSV, encoding="utf-8-sig") as f:
+        segs = drop_excluded(csv.DictReader(f))
+
+    def eligible(types):
+        fams = {_sport_family(t) for t in (types or "").split(",") if t.strip()}
+        if not fams:
+            return False
+        run = fams <= {"run", "trail_run"}
+        mtb = "mtb" in fams and fams <= {"mtb", "ride"}
+        return run or mtb
+
+    cands = [s for s in segs if s.get("effort_count") and s.get("best_time_s")
+             and eligible(s.get("sport_types"))]
+    cands.sort(key=lambda s: (-int(s["effort_count"]), int(s["segment_id"])))
+    want = {s["segment_name"] for s in cands[:20]}
+    n_want = min(20, len(cands))
+
+    spec = _plotly_specs(html).get("chart-segs")
+    if spec is None:
+        return False, "chart-segs spec not found in the built page"
+    got = []
+    for tr in spec.get("data", []):
+        for t in tr.get("hovertext") or []:
+            got.append(t.split("<br>", 1)[0])
+    problems = []
+    if len(got) != n_want:
+        problems.append("%d bars, expected %d" % (len(got), n_want))
+    missing, extra = want - set(got), set(got) - want
+    if missing:
+        problems.append("missing: " + ", ".join(sorted(missing)[:5]))
+    if extra:
+        problems.append("unexpected: " + ", ".join(sorted(extra)[:5]))
+    if problems:
+        return False, "; ".join(problems)
+    return True, "%d bars, matching the CSV's top %d chartable segments" % (len(got), n_want)
+
+
 CHECKS = [
     ("Places Hero -- HTML/JS",   check_places_no_duplicate_route),
     ("Places Hero -- HTML/JS",   check_places_terrain_pitch_baked_into_fit),
@@ -501,6 +649,9 @@ CHECKS = [
     ("Art -- Theme",             check_new_art_theme_vars),
     ("Segments -- Exclusions",   check_excluded_segments_absent),
     ("Overview -- Calendar",     check_calendar_record_marks),
+    ("Segments -- Top 20",       check_segment_prs_top20),
+    ("Sports -- Family table",   check_sport_grouping_uses_family_table),
+    ("Sports -- Display names",  check_no_raw_sport_names),
 ]
 
 
