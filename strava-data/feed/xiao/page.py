@@ -45,6 +45,7 @@ def render_card_page(card):
 def _shell(title, body):
     return (
         '<!doctype html>\n<html lang="en"><head><meta charset="utf-8">\n'
+        '<link rel="icon" href="data:,">\n'  # no favicon request, no 404
         f'<meta name="viewport" content="width={W},height={H}">\n'
         f"<title>{esc(title)}</title>\n<style>{_CSS}</style></head>\n"
         f"<body>{body}</body></html>\n"
@@ -288,6 +289,7 @@ def render_sheet(cards, mockups, asof, rotation, today_card):
     return f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,">
 <title>XIAO Proof Sheet</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
