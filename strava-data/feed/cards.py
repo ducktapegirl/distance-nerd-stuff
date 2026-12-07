@@ -824,7 +824,7 @@ def c31_retire(b, o):
     nm, ns = S.fit_text(s["name"], 40, W - 2 * PAD)
     c.add(S.text(CXD, 344, nm, ns, "bold", anchor="middle"))
     tag = f"{s['mi'] - s['limit_mi']:.0f} MI PAST {s['limit_mi']:.0f}"
-    w = len(tag) * 28 * 0.62 + 28
+    w = S.text_width(tag, 28, tracking=2) + 28
     c.add(S.rect(CXD - w / 2, 366, w, 42, fill=BLACK),
           S.text(CXD, 396, tag, 28, "bold", anchor="middle", fill=WHITE, tracking=2))
     return c
@@ -1571,8 +1571,13 @@ def c63_anniversary(b, o):
             + (f": {a['distance']} in {a['time']}." if a["time"] else "."),
             "race anniversary", b, 61, "I",
             "a race from the 2003-07 log falling near TODAY's calendar date")
+    # Date first, so a long name is what gets cut, never the date; and the
+    # name only up to its first comma, which is where the venue usually starts
+    # ("Husky Track Carnival, Reggie Lewis Center"). The full name stays in the
+    # title and the RSS sentence.
+    short = a["name"].split(",")[0].strip() or a["name"]
     L.text_card(c, head, a["comments"] or None,
-                tag=f"{a['name'].upper()} · {F.day(r['_date']).upper()}",
+                tag=f"{F.day(r['_date']).upper()} · {short.upper()}",
                 headline_size=62)
     # text_card's headline baseline is fixed at 158, so the "when" line has to
     # clear a 62 px cap height above it as well as the top rule below.
