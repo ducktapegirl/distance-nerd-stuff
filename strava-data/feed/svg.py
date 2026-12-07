@@ -97,6 +97,36 @@ def arc(cx, cy, r, a0, a1, stroke=BLACK, sw=MIN_STROKE, cap="butt"):
             f'stroke-linecap="{cap}"/>')
 
 
+# Advance widths (1/1000 em) of Helvetica-Bold, from its published AFM. Arial
+# and Liberation Sans (Chromium's stand-in here) share these metrics. Used for
+# all-caps text, where a single average is badly off: I is 278 and W is 944, so
+# a flat ratio either runs a long name off the panel or trims a short label that
+# fit. Bold is the wider weight, so regular caps measured this way still fit.
+_CAP_W = {
+    **dict(zip("ABCDEFGHIJKLMNOPQRSTUVWXYZ",
+               (722, 722, 722, 722, 667, 611, 778, 722, 278, 556, 722, 611, 833,
+                722, 778, 667, 778, 722, 667, 611, 722, 667, 944, 667, 667, 611))),
+    **{d: 556 for d in "0123456789"},
+    " ": 278, "!": 333, '"': 474, "#": 556, "$": 556, "%": 889, "&": 722, "'": 238,
+    "(": 333, ")": 333, "*": 389, "+": 584, ",": 278, "-": 333, ".": 278, "/": 278,
+    ":": 333, ";": 333, "?": 611, "@": 975, "·": 278, "–": 556, "—": 1000,
+    "…": 1000, "°": 400, "×": 584, "≈": 584, "’": 278, "‘": 278,
+}
+_CAP_DEFAULT = 778   # anything unlisted counts as a wide capital
+
+
+def _is_caps(s):
+    return s != s.lower() and s == s.upper()
+
+
+def text_width(s, size, ratio=0.55, tracking=0):
+    """Estimated advance width of ``s``: exact metrics for all caps, an
+    average glyph width otherwise (lowercase averages out well enough)."""
+    if _is_caps(s):
+        return sum(_CAP_W.get(ch, _CAP_DEFAULT) * size / 1000 + tracking for ch in s)
+    return len(s) * (size * ratio + tracking)
+
+
 def fit_text(s, size, max_w, min_size=MIN_TEXT, ratio=0.55, tracking=0):
     """Shrink ``size`` until ``s`` fits ``max_w``, then ellipsize if it still won't.
 
@@ -107,6 +137,18 @@ def fit_text(s, size, max_w, min_size=MIN_TEXT, ratio=0.55, tracking=0):
     a sixth to every advance, which is the difference between fitting and
     running off the edge.
     """
+    if _is_caps(s):
+        # Every tag, kicker and label on the panel: measure with real widths,
+        # and cut at the last character that still leaves room for the "…".
+        while size > min_size and text_width(s, size, tracking=tracking) > max_w:
+            size -= 1
+        if text_width(s, size, tracking=tracking) > max_w:
+            k = len(s)
+            while k > 1 and text_width(s[:k].rstrip() + "…", size, tracking=tracking) > max_w:
+                k -= 1
+            s = s[:k].rstrip() + "…"
+        return s, size
+
     def width(txt, sz):
         return len(txt) * (sz * ratio + tracking)
 

@@ -15,6 +15,7 @@ from collections import Counter, defaultdict
 from datetime import date, datetime, timedelta
 
 from nerd_common.format import maybe_float as mf
+from nerd_common.geometry import is_route_lnglat
 from nerd_common.segments import drop_excluded
 from nerd_common.sports import ANY_BIKE, RUNNING, family_of
 
@@ -263,15 +264,19 @@ def route_of_day(acts, ordinal, max_points=180):
     gps = [r for r in acts if os.path.exists(os.path.join(STREAMS_DIR, f"{r['id']}.csv"))]
     if not gps:
         return None
-    act = gps[ordinal % len(gps)]
-
-    pts = []
-    with open(os.path.join(STREAMS_DIR, f"{act['id']}.csv"), encoding="utf-8-sig") as f:
-        for row in csv.DictReader(f):
-            lat, lng = mf(row.get("lat")), mf(row.get("lng"))
-            if lat is not None and lng is not None:
-                pts.append((lng, lat))
-    if len(pts) < 8:
+    # Step forward from the day's pick past spot activities (a pickleball
+    # court) so the card still draws a route that day; still deterministic.
+    for k in range(len(gps)):
+        act = gps[(ordinal + k) % len(gps)]
+        pts = []
+        with open(os.path.join(STREAMS_DIR, f"{act['id']}.csv"), encoding="utf-8-sig") as f:
+            for row in csv.DictReader(f):
+                lat, lng = mf(row.get("lat")), mf(row.get("lng"))
+                if lat is not None and lng is not None:
+                    pts.append((lng, lat))
+        if len(pts) >= 8 and is_route_lnglat(pts):
+            break
+    else:
         return None
 
     if len(pts) > max_points:
@@ -593,12 +598,27 @@ def route_for(act, max_points=180):
             lat, lng = mf(row.get("lat")), mf(row.get("lng"))
             if lat is not None and lng is not None:
                 pts.append((lng, lat))
-    if len(pts) < 8:
+    if len(pts) < 8 or not is_route_lnglat(pts):   # no GPS, or a spot activity
         return None
     if len(pts) > max_points:
         step = len(pts) / max_points
         pts = [pts[int(i * step)] for i in range(max_points)]
     return normalize(pts)
+
+
+def steps(act):
+    """Estimated step count for one activity, or None when there is no cadence.
+
+    Strava has no step field. Its ``average_cadence`` is per leg (a run reads
+    ~82 for ~164 steps/min) and averaged over moving time, so steps is
+    2 x average cadence x moving minutes. The stream's own cadence column is
+    no help here: on a pickleball session it is mostly zeros while the summary
+    still reads ~63.
+    """
+    cad, moving = mf(act.get("average_cadence")), mf(act.get("moving_time_min"))
+    if cad and moving:
+        return round(2 * cad * moving)
+    return None
 
 
 def segment_pace_by_grade(efforts, act_by_id):
