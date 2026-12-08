@@ -46,6 +46,80 @@ def set_streams_dir(path):
     STREAMS_DIR = path
 
 
+# --- privacy zones -----------------------------------------------------------
+# Any surface that publishes ABSOLUTE coordinates (the Strava Places hero, the
+# Activity Details mini-map) must pass each track through apply_privacy_zones()
+# first. Without it ~150 routes start and end on the same doorstep, and the
+# page source names the house. Start-shifted art (track() above, the landing
+# Route Grid, the e-paper route cards) carries no absolute position and does
+# not need it.
+#
+# The zones themselves are private: privacy_zones.json lives in the private
+# data repo (strava-data/data/, see .gitignore), never in this public one. Its
+# shape is [{"label": "sd", "lat": .., "lng": .., "radius_m": 500}, ...]. Set
+# each center deliberately off the true point (100-200 m): a circle trimmed
+# exactly around a house can be reverse-fitted from where the routes are cut,
+# which is why Strava offsets its own zones too.
+#
+# Fail closed. Until set_privacy_zones() has loaded a file, apply_privacy_zones
+# raises rather than returning the track untouched, so a build with streams but
+# no zone file stops instead of publishing the doorstep. An empty list in the
+# file is an explicit "no zones" and is honored.
+PRIVACY_ZONES = None
+
+
+def set_privacy_zones(path):
+    """Load privacy_zones.json for this process; a missing file leaves zones unset."""
+    global PRIVACY_ZONES
+    if not path or not os.path.exists(path):
+        PRIVACY_ZONES = None
+        return
+    import json
+    with open(path, encoding="utf-8") as f:
+        zones = json.load(f)
+    PRIVACY_ZONES = [(float(z["lat"]), float(z["lng"]), float(z["radius_m"]))
+                     for z in zones]
+
+
+# Trimming cuts this far past each radius, so the 5-decimal (~1 m) rounding the
+# payloads apply afterwards can never nudge a kept point back inside a zone.
+PRIVACY_MARGIN_M = 5.0
+
+
+def in_privacy_zone(lng, lat, zones=None, margin=0.0):
+    """True when (lng, lat) falls inside any zone (cos-lat meters), each
+    radius grown by ``margin`` meters."""
+    for zlat, zlng, r in (PRIVACY_ZONES if zones is None else zones):
+        k = math.cos(math.radians(zlat))
+        dx = (lng - zlng) * k * 111320.0
+        dy = (lat - zlat) * 110540.0
+        rr = r + margin
+        if dx * dx + dy * dy <= rr * rr:
+            return True
+    return False
+
+
+def apply_privacy_zones(pts):
+    """Drop every point inside a zone. Points are sequences whose first two
+    items are (lng, lat); anything after is carried through untouched.
+
+    That trims a route's start and end, and a mid-route pass-by just loses the
+    points inside (the polyline bridges the gap). Returns None when fewer than
+    two points survive, so callers skip the track. Raises if no zone file was
+    loaded (see the block comment above).
+    """
+    if PRIVACY_ZONES is None:
+        raise RuntimeError(
+            "privacy zones not loaded: strava-data/data/privacy_zones.json is "
+            "missing, so absolute GPS would be published untrimmed. Clone the "
+            "private data repo (it carries the file) or write [] to opt out.")
+    if not PRIVACY_ZONES:
+        return list(pts) if len(pts) >= 2 else None
+    out = [p for p in pts
+           if not in_privacy_zone(p[0], p[1], margin=PRIVACY_MARGIN_M)]
+    return out if len(out) >= 2 else None
+
+
 # One color per palette family (run / mtb / foot / snow / other). Which sport
 # is in which family is nerd_common.sports.art_family -- the one sport table.
 COLOR = {"run": "#2dd4bf", "mtb": "#f59e0b", "foot": "#a3e635",

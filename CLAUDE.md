@@ -42,6 +42,41 @@ Project Docs/       human-facing docs, each category with per-dashboard subfolde
 .github/ISSUE_TEMPLATE/  bug.yml, view-request.yml, enhancement.yml, config.yml
 ```
 
+## Private data (this repo is public)
+
+The raw Strava data (`activities.csv`, per-second GPS `streams/`, `athlete.json`, ...) is **not
+in this repo**. It lives in the **private** `ducktapegirl/distance-nerd-data`, checked out into
+`strava-data/data/`, which is gitignored here. Every script reads that folder exactly as before.
+
+- **Locally:** `git clone git@github.com:ducktapegirl/distance-nerd-data strava-data/data`
+  once, then `git -C strava-data/data pull` for fresh fetches.
+- **In a Claude cloud session:** attach `distance-nerd-data` next to this repo (the Claude
+  GitHub App is installed on it), then run `uv run python tools/link_data.py` at the start of
+  the session. If it reports the data unavailable, Strava builds and previews can't run, but
+  code edits and PRs still can; same-repo PR checks build with the real data.
+- **CI:** `strava-fetch.yml` pushes to the data repo with `DATA_WRITE_KEY`; `deploy.yml` and
+  `pr-checks.yml` read it with `DATA_READ_KEY`. Both are deploy keys scoped to that one repo.
+
+Rules that keep it private:
+- **Never commit anything under `strava-data/data/` here, and never paste raw rows,
+  coordinates or `privacy_zones.json` into this repo, an issue, a PR or a doc.** Aggregates
+  are fine; a lat/lng is not.
+- **Absolute GPS is trimmed before it is published.** `nerd_common/geometry.py`'s
+  `apply_privacy_zones()` drops every point inside the zones in the data repo's
+  `privacy_zones.json`. The Places hero (`PD.tracks`) and the Activity Details mini-map
+  (`GEO_DATA`) go through it in `charts_places.py`. **Any new output that publishes real lat/lng
+  must too.** Start-shifted art (`track()`, the landing Route Grid, e-paper route cards) has
+  no absolute position and doesn't need it.
+- **It fails closed:** with streams but no zone file, the Strava build raises rather than
+  publishing untrimmed routes. `strava-data/qa.py`'s Privacy group fails if any published
+  coordinate pair falls in a zone, or if the athlete's last name or the home ZIP appears on
+  any page. Re-pick zones with `tools/find_home_clusters.py`, whose output prints to the
+  terminal only.
+- **The feed never reads identity from `athlete.json`.** RSS titles use `FEED_AUTHOR` and the
+  byline card and feed description use `BYLINE`, both in `strava-data/feed/config.py`, chosen on
+  purpose as public copy.
+- **The Journey origin is city level** ("San Diego", `gen_journey.py:HOME`), never the ZIP.
+
 ## Python environment
 
 All scripts use a single UV-managed venv at the repo root (`pyproject.toml`). Always use `uv run` — bare `python` resolves to Anaconda2 (Python 2) on this machine.
@@ -250,7 +285,7 @@ and `assets/journey_routes.json`.
 
 The Journey cards follow real interstates. `strava-data/tools/gen_journey.py` pulls Natural Earth
 `ne_10m_roads` (~50 MB, never committed), welds it into a routable graph and shortest-paths from
-92129, writing `assets/journey_routes.json` (25 KB). **Re-run it only when the corridors change** —
+San Diego (city level on purpose, the repo is public), writing `assets/journey_routes.json` (25 KB). **Re-run it only when the corridors change** —
 the dashboard build does no routing and no network I/O. To send a journey somewhere else, edit
 `CORRIDORS` there, not in `feed/journey.py`.
 
@@ -528,14 +563,14 @@ Sport types in data: `Running`, `TrailRun` (both teal `#2dd4bf`), `MountainBikeR
 ## Source-of-truth split (avoid merge conflicts)
 
 The generated pages (`running-log/index.html` (landing), `running-log/college.html`, `running-log/strava.html`) are **gitignored** — never committed. This keeps two sources of truth cleanly separated:
-- **Data** is owned by the fetch workflow → commits only `strava-data/data/`.
+- **Data** is owned by the fetch workflow → commits only to the **private** data repo (see "Private data" below), never to this one.
 - **Features** (page structure/styling) are owned by the Python build scripts, committed locally.
 
-Because the HTML is never in git, a `git pull` of fresh remote data can't conflict with local feature work. The HTML is rebuilt from data + Python by the deploy workflow.
+Because neither the HTML nor the data is in this repo, a `git -C strava-data/data pull` of fresh data can't conflict with local feature work. The HTML is rebuilt from data + Python by the deploy workflow.
 
 ## Data refresh
 
-Strava data is fetched by **`.github/workflows/strava-fetch.yml`** (cron + manual `workflow_dispatch`), which commits new files under `strava-data/data/` only — **it does not build or commit HTML**. That push triggers `deploy.yml`, which rebuilds and publishes. It needs repo secrets — see `Project Docs/Handoffs/migration.md`. Running locally is possible with a `strava-data/.env` + `.strava_tokens.json` (gitignored). First-time local auth: `uv run python strava-data/authorize.py`.
+Strava data is fetched by **`.github/workflows/strava-fetch.yml`** (cron + manual `workflow_dispatch`), which commits new files to the **private** `ducktapegirl/distance-nerd-data` (checked out at `strava-data/data/`) — **it does not build or commit HTML**. Its completion triggers `deploy.yml` (`workflow_run`), which rebuilds and publishes. It needs repo secrets — see `Project Docs/Handoffs/migration.md`. Running locally is possible with a `strava-data/.env` + `.strava_tokens.json` (gitignored). First-time local auth: `uv run python strava-data/authorize.py`.
 
 **What `fetch.py` writes under `strava-data/data/`:** `athlete.json`, `gear.json`, `activities.csv`, `segment_efforts.csv`, `segments_summary.csv` (via `analyze_segments.py`), `streams/{id}.csv` (per-activity GPS/HR/pace time-series — used by the Places views), and `laps/{id}.csv` (per-activity lap splits). **`laps/` is fetched but not yet consumed by any build — retained intentionally for future lap-level / interval views. Do not flag it as dead data or prune it.**
 
@@ -551,8 +586,8 @@ Two things it deliberately does **not** do, and shouldn't be "fixed" to do:
 - **It uses `pull_request`, never `pull_request_target`.** The repo is public; `pull_request_target` would run fork-authored code with secrets and a write token.
 - **It runs no rendered/mobile pass.** Playwright is a dev-only dep excluded by `--no-dev`, and the standing decision (`Project Docs/Plans/running-log/qa-mobile-checks.md`) is that the mobile pass never runs in CI. The rendered checks (`.claude/qa-visual-suite.md` V0–V8) stay in-session with the QA agents — so **CI green is the static bar, not proof the page renders correctly**. The Review gate still carries the visual regressions.
 
-`MAPTILER_KEY` is unavailable to fork PRs by design; the Strava build falls back to Glow-only and still passes.
+`MAPTILER_KEY` is unavailable to fork PRs by design; the Strava build falls back to Glow-only and still passes. So is `DATA_READ_KEY`: a fork PR has no Strava data, so `HAS_DATA` skips the Strava build, the feed and `strava-data/qa.py`, and the spelling check, the Running Log build/QA and the landing page still gate it.
 
 ## Deploy
 
-`.github/workflows/deploy.yml` **builds both dashboards from source** (`uv sync` → `build_dashboard.py` + `visualize_log.py`) and publishes the `running-log/` dir to **GitHub Pages**. It triggers on pushes to `main` that touch the data, build scripts, running-log source, or the Python env (`pyproject.toml`/`uv.lock`) — including the data-only commits from `strava-fetch.yml` — plus `workflow_dispatch` for manual deploys.
+`.github/workflows/deploy.yml` **builds both dashboards from source** (`uv sync` → `build_dashboard.py` + `visualize_log.py`) and publishes the `running-log/` dir to **GitHub Pages**. It checks out the private data repo with the read-only `DATA_READ_KEY`. It triggers on pushes to `main` that touch build scripts, running-log source, or the Python env (`pyproject.toml`/`uv.lock`), on `strava-fetch.yml` completing (`workflow_run`), daily, and on `workflow_dispatch`.

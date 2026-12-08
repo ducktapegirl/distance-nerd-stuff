@@ -11,7 +11,10 @@ running-log   parse_log.py → running_log.csv → visualize_log.py   → colleg
                                                                                 ▼
                             deploy.yml publishes running-log/ → GitHub Pages (pipeline's end)
 ```
-`strava-data`'s underlying data is **live and growing** (refreshed by `strava-fetch.yml`);
+`strava-data`'s underlying data is **live and growing** (refreshed by `strava-fetch.yml`) and
+**private**. It lives in the private repo `ducktapegirl/distance-nerd-data`, checked out into
+`strava-data/data/` (gitignored here), so agents read it at the usual path but never quote raw
+rows or coordinates into anything public (see CLAUDE.md "Private data").
 `running-log`'s underlying data is a **fixed** 2003–2007 CSV — but the running-log
 *dashboard itself* (code, features, views) is under active development just like Strava's,
 this pipeline being the point. "Frozen" below describes the data, never the dashboard.

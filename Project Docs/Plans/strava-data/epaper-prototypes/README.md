@@ -28,7 +28,7 @@ Regenerate: `uv run python strava-data/tools/eink_cards.py` (Pillow is a dev dep
 | 03 | Streak + training load | #19/#20 | Hero | consecutive ISO weeks with a run; ACWR = 7d/28d mean suffer score |
 | 04 | Personal records | #25 | List | all-time records across activities.csv |
 | 05 | Segment of the month | #26 | Hero + sparkline | most-repeated segment in the last 30 days of efforts |
-| 06 | Route progress — running | #38 | Map + stats | lifetime run miles on a 92129 road-distance ladder |
+| 06 | Route progress — running | #38 | Map + stats | lifetime run miles on a San Diego road-distance ladder |
 | 07 | Route progress — biking | #38 | Map + stats | lifetime MTB + Ride + EBike miles on the same ladder |
 | 08 | Passport | #33 | Badge wall | `_passport_data` trip clusters (same as the dashboard's Places tab) |
 | 09 | Two cardiac worlds | #43 | Hero pair | avg HR per activity, run vs MTB |
@@ -42,7 +42,7 @@ Regenerate: `uv run python strava-data/tools/eink_cards.py` (Pillow is a dev dep
 | 17 | Latest wildlife sighting | #8 | Hero | most recent activity mentioning an animal |
 
 Notes
-- Road distances in the route ladder are approximate driving miles from 92129, hand-typed
+- Road distances in the route ladder are approximate driving miles from San Diego, hand-typed
   in `ROUTE_LADDER`; waypoints carry cumulative miles so the marker position is honest.
 - Icons are geometric Pillow primitives (no font glyphs), drawn at 1× and quantized, so they
   survive the 2-bit panel without dithering artifacts.

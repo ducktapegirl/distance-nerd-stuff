@@ -26,12 +26,22 @@ jobs:
   fetch:
     runs-on: ubuntu-latest
     permissions:
-      contents: write   # needed to commit data files back to the repo
+      contents: read    # data commits go to the private data repo, not here
     env:
       FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
 
     steps:
       - uses: actions/checkout@v4
+
+      # The raw data lives in the PRIVATE repo ducktapegirl/distance-nerd-data,
+      # checked out into the folder every script already reads. This public
+      # repo never holds it. DATA_WRITE_KEY is a write deploy
+      # key on that repo only.
+      - uses: actions/checkout@v4
+        with:
+          repository: ducktapegirl/distance-nerd-data
+          path: strava-data/data
+          ssh-key: ${{ secrets.DATA_WRITE_KEY }}
 
       - uses: astral-sh/setup-uv@v5
 
@@ -87,13 +97,15 @@ jobs:
         run: uv run python strava-data/analyze_segments.py
 
       # Commit data before rotating the secret so a rotation failure never
-      # causes fetched data to be lost. Data only — the dashboard HTML is
-      # built and published by deploy.yml (triggered by this push).
+      # causes fetched data to be lost. Commits to the PRIVATE data repo; the
+      # dashboard HTML is built and published by deploy.yml, which runs on this
+      # workflow's completion (workflow_run).
       - name: Commit new data files
+        working-directory: strava-data/data
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add strava-data/data/
+          git add -A
           if git diff --staged --quiet; then
             echo "No new data files — nothing to commit."
           else

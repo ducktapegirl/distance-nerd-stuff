@@ -1,3 +1,0 @@
-activity_id,lap_index,name,elapsed_time_s,moving_time_s,distance_km,average_speed_kmh,max_speed_kmh,average_heartrate,max_heartrate,average_watts,average_cadence,total_elevation_gain_m,start_date_local
-21171984381,0,Lap 0,2101,2101,8.047,13.79,29.88,135.9,182.0,97.6,,110.8,2026-11-29 15:37:57
-21171984381,1,Lap 1,1236,1236,6.355,18.5,31.5,131.7,166.0,98.1,,74.2,2026-11-29 16:13:01

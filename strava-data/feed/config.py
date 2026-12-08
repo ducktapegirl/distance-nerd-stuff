@@ -12,6 +12,13 @@ GEAR_JSON   = os.path.join(DATA_DIR, "gear.json")
 ATHLETE_JSON = os.path.join(DATA_DIR, "athlete.json")
 STREAMS_DIR = os.path.join(DATA_DIR, "streams")
 
+# Public copy, chosen on purpose. athlete.json (name, bio, city) is private
+# data and never reaches a feed output: the RSS titles use FEED_AUTHOR and the
+# byline card (50) and the feed description use BYLINE. Leave FEED_AUTHOR
+# empty for a titles-without-a-name feed, or set a first name / handle.
+FEED_AUTHOR = ""
+BYLINE = "Strava numbers, one fact at a time."
+
 # The 2003-2007 paper-era log, parsed by running-log/parse_log.py. It is the
 # other dashboard's *input*, not its output, so reading it here couples the
 # feed to a checked-in CSV rather than to that build. It carries a BOM.
