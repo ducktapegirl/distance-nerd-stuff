@@ -64,7 +64,7 @@ weakens `apply_privacy_zones` / `set_privacy_zones` in `nerd_common/geometry.py`
 checks in `strava-data/qa.py`, or `FEED_AUTHOR` / `BYLINE` in `strava-data/feed/config.py`. It
 never adds an output that publishes absolute GPS, the athlete's name, or anything from
 `athlete.json`. And it never quotes the contents of the private data repo, such as a coordinate
-or `privacy_zones.json`, into an issue comment, a PR body, or a committed file.
+or the contents of `privacy_zones.json` / `privacy_terms.json`, into an issue comment, a PR body, or a committed file.
 
 If the work genuinely requires one of these, **stop and hand it to the user**. Describe the
 change you would make and why; let them make it by hand. An issue-driven run does not get to
