@@ -172,11 +172,11 @@ def _journey(b, group, pal, variant="map"):
     if j["lapped"]:
         title = f"{label.title()} · {total:,.0f} mi — {j['laps']:.1f}× the road to {dest}"
         summary = (f"{total:,.0f} miles {verb} is {j['laps']:.1f} times the "
-                   f"{cor['total_mi']:,.0f}-mile interstate route from 92129 to {dest}.")
+                   f"{cor['total_mi']:,.0f}-mile interstate route from {journey.ORIGIN} to {dest}.")
         second = f"{j['laps']:.1f}× THE ROAD TO {dest.upper()}"
     else:
         title = f"{label.title()} · {total:,.0f} mi — {j['remaining_mi']:,.0f} mi to {short}"
-        summary = (f"Measured along {cor['road']} out of 92129, {total:,.0f} miles {verb} puts "
+        summary = (f"Measured along {cor['road']} out of {journey.ORIGIN}, {total:,.0f} miles {verb} puts "
                    f"you past {behind} with {j['remaining_mi']:,.0f} miles to {ahead} — "
                    f"{j['route_frac'] * 100:.0f}% of the {cor['total_mi']:,.0f}-mile road to "
                    f"{dest}.")
@@ -243,12 +243,12 @@ class _InkOnly:
         return S.polyline(pts, stroke=self.pal.ink, sw=2)
 
 
-@card(19, "C", "cumulative running miles on the road-distance ladder from 92129")
+@card(19, "C", "cumulative running miles on the road-distance ladder from San Diego")
 def journey_run(b, o, pal=DEFAULT, variant="map"):
     return _journey(b, "run", pal, variant)
 
 
-@card(19, "C", "cumulative riding miles on the road-distance ladder from 92129")
+@card(19, "C", "cumulative riding miles on the road-distance ladder from San Diego")
 def journey_bike(b, o, pal=DEFAULT, variant="map"):
     return _journey(b, "bike", pal, variant)
 

@@ -53,10 +53,18 @@ how reasonable the fix looks:
 CLAUDE.md, AGENTS.md            repo instructions
 strava-data/fetch.py            the Strava API client
 strava-data/authorize.py        the OAuth bootstrap
-strava-data/data/**             owned by strava-fetch.yml, not by issues
+strava-data/data/**             the PRIVATE data repo's checkout (distance-nerd-data), owned by strava-fetch.yml
+tools/link_data.py              how sessions reach that private repo
 .env, .env.*, *.env             secrets
 .strava_tokens.json             live OAuth tokens
 ```
+
+Privacy is part of this boundary even where the file is not listed. An issue-sourced run never
+weakens `apply_privacy_zones` / `set_privacy_zones` in `nerd_common/geometry.py`, the Privacy
+checks in `strava-data/qa.py`, or `FEED_AUTHOR` / `BYLINE` in `strava-data/feed/config.py`. It
+never adds an output that publishes absolute GPS, the athlete's name, or anything from
+`athlete.json`. And it never quotes the contents of the private data repo, such as a coordinate
+or `privacy_zones.json`, into an issue comment, a PR body, or a committed file.
 
 If the work genuinely requires one of these, **stop and hand it to the user**. Describe the
 change you would make and why; let them make it by hand. An issue-driven run does not get to

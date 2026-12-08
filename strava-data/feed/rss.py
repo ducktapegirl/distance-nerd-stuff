@@ -8,7 +8,7 @@ self-contained sentence.
 from datetime import datetime, time, timezone
 from xml.sax.saxutils import escape
 
-from .config import SITE
+from .config import BYLINE, FEED_AUTHOR, SITE
 
 FEED_URL = f"{SITE}/feed.xml"
 PAGE_URL = f"{SITE}/epaper.html"
@@ -19,10 +19,9 @@ def _rfc822(d):
         "%a, %d %b %Y %H:%M:%S +0000")
 
 
-def build_rss(cards, asof, athlete):
+def build_rss(cards, asof):
     """One item per card, newest-dated first."""
-    who = f"{athlete.get('firstname', '')} {athlete.get('lastname', '')}".strip() or "athlete"
-    bio = (athlete.get("bio") or "").strip()
+    title = f"{FEED_AUTHOR} — distance nerd stuff" if FEED_AUTHOR else "distance nerd stuff"
     built = _rfc822(asof)
 
     items = []
@@ -45,9 +44,9 @@ def build_rss(cards, asof, athlete):
         '<?xml version="1.0" encoding="UTF-8"?>\n'
         '<rss version="2.0">\n'
         "  <channel>\n"
-        f"    <title>{escape(who)} — distance nerd stuff</title>\n"
+        f"    <title>{escape(title)}</title>\n"
         f"    <link>{PAGE_URL}</link>\n"
-        f"    <description>{escape(bio or 'Strava numbers, one fact at a time.')}</description>\n"
+        f"    <description>{escape(BYLINE)}</description>\n"
         "    <language>en-us</language>\n"
         f"    <lastBuildDate>{built}</lastBuildDate>\n"
         + "\n".join(items) + "\n"

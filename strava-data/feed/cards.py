@@ -24,7 +24,7 @@ from . import metrics as M
 from . import places as P
 from . import stats as St
 from . import svg as S
-from .config import BLACK, DARK, H, KM_TO_MI, LIGHT, PAD, W, WHITE
+from .config import BLACK, BYLINE, DARK, H, KM_TO_MI, LIGHT, PAD, W, WHITE
 from . import geo
 from . import journey
 
@@ -458,11 +458,11 @@ def _journey(b, group):
     if j["lapped"]:
         title = (f"{label.title()} · {total:,.0f} mi — {j['laps']:.1f}× the road to {dest}")
         summary = (f"{total:,.0f} miles {verb} is {j['laps']:.1f} times the "
-                   f"{cor['total_mi']:,.0f}-mile interstate route from 92129 to {dest}.")
+                   f"{cor['total_mi']:,.0f}-mile interstate route from {journey.ORIGIN} to {dest}.")
     else:
         title = (f"{label.title()} · {total:,.0f} mi — {j['remaining_mi']:,.0f} mi "
                  f"to {short}")
-        summary = (f"Measured along {cor['road']} out of 92129, {total:,.0f} miles {verb} puts "
+        summary = (f"Measured along {cor['road']} out of {journey.ORIGIN}, {total:,.0f} miles {verb} puts "
                    f"you past {behind} with {j['remaining_mi']:,.0f} miles to {ahead} — "
                    f"{j['route_frac'] * 100:.0f}% of the {cor['total_mi']:,.0f}-mile road to "
                    f"{dest}.")
@@ -521,12 +521,12 @@ def _footer_or(c, j, behind, cor):
     return c
 
 
-@card(19, "C", "cumulative running miles on the road-distance ladder from 92129")
+@card(19, "C", "cumulative running miles on the road-distance ladder from San Diego")
 def c19a_journey_run(b, o):
     return _journey(b, "run")
 
 
-@card(19, "C", "cumulative riding miles on the road-distance ladder from 92129")
+@card(19, "C", "cumulative riding miles on the road-distance ladder from San Diego")
 def c19b_journey_bike(b, o):
     return _journey(b, "bike")
 
@@ -1176,15 +1176,16 @@ def c49_first(b, o):
 
 # ══ J · Voice & whimsy ══════════════════════════════════════════════════
 
-@card(50, "J", "athlete.json bio, verbatim")
+@card(50, "J", "the BYLINE in feed/config.py, never athlete.json (private)")
 def c50_byline(b, o):
-    bio = (b["athlete"].get("bio") or "").strip()
+    bio = BYLINE.strip()
     if not bio:
         return None
     t = M.totals(b["acts"])
     c = _mk("byline", bio, f"{t['n']} activities, {t['mi']:,.0f} miles, "
                            f"{t['ft']:,.0f} feet. That is the whole pitch.",
-            "the masthead", b, 50, "J", "athlete.json bio, verbatim")
+            "the masthead", b, 50, "J",
+            "the BYLINE in feed/config.py, never athlete.json (private)")
     bt, bs = S.fit_text(bio, 76, W - 2 * PAD)
     c.add(S.text(CXD, 240, bt, bs, "bold", anchor="middle"))
     c.add(S.text(CXD, 316, f"{t['n']} ACTIVITIES · {t['mi']:,.0f} MI · {t['ft']:,.0f} FT",

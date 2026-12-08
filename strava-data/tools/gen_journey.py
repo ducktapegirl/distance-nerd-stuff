@@ -1,7 +1,7 @@
 """Regenerate the Journey card road corridors (strava-data/assets/journey_routes.json).
 
 Pulls Natural Earth 10m roads, keeps the US major-highway network, welds it into
-a routable graph, and shortest-paths from 92129 out to each corridor's
+a routable graph, and shortest-paths from San Diego out to each corridor's
 destination. Writes the routed polyline, its cumulative mileage, and the cities
 the road passes. The build (feed/geo.py) reads that asset -- no runtime network,
 no routing at build time. Re-run only when the corridors or source data change:
@@ -20,7 +20,7 @@ OUT = os.path.normpath(os.path.join(HERE, "..", "assets", "journey_routes.json")
 SRC = ("https://raw.githubusercontent.com/nvkelso/natural-earth-vector/"
        "master/geojson/ne_10m_roads.geojson")
 
-HOME = (32.9545, -117.0910)          # 92129, Rancho Penasquitos
+HOME = (32.72, -117.16)              # San Diego, city level on purpose: this repo is public
 HOME_LABEL = "San Diego"
 
 KEEP_TYPES = {"Major Highway", "Beltway"}

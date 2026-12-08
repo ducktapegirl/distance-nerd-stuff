@@ -1,18 +1,16 @@
 name: Deploy dashboards
 
 # Builds the dashboards from source (data + Python) and publishes to GitHub
-# Pages. Triggers on any push to main that changes the data, the build
-# scripts, the running-log source, or the Python environment. Also triggers
-# when Strava Data Fetch completes: that workflow pushes data commits using
-# the default GITHUB_TOKEN, and pushes made with that token don't fire other
-# workflows' `push` triggers (GitHub's loop-prevention rule) — so the path
-# filter above alone never catches the scheduled fetch. workflow_run isn't
-# subject to that restriction.
+# Pages. Triggers on any push to main that changes the build scripts, the
+# running-log source, or the Python environment. The Strava data is NOT in
+# this repo: it lives in the private ducktapegirl/distance-nerd-data, checked
+# out below with a read-only deploy key. New data arrives when Strava Data
+# Fetch completes (it commits to the data repo), which is what workflow_run
+# catches.
 on:
   push:
     branches: [main]
     paths:
-      - "strava-data/data/**"
       - "strava-data/build_dashboard.py"
       - "strava-data/dashboard/**"
       - "strava-data/build_feed.py"
@@ -70,6 +68,17 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
+
+      # The raw data lives in the PRIVATE repo ducktapegirl/distance-nerd-data,
+      # checked out into the folder every script already reads. This public
+      # repo never holds it. DATA_READ_KEY is a read-only
+      # deploy key on that repo only. The build also needs its
+      # privacy_zones.json and refuses to publish absolute GPS without it.
+      - uses: actions/checkout@v4
+        with:
+          repository: ducktapegirl/distance-nerd-data
+          path: strava-data/data
+          ssh-key: ${{ secrets.DATA_READ_KEY }}
 
       - uses: astral-sh/setup-uv@v5
 

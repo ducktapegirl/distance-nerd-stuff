@@ -13,10 +13,16 @@ from collections import Counter
 import numpy as np
 
 from nerd_common.sports import ANY_BIKE, PLACES_RUN, SNOW, sport_name
+from nerd_common.geometry import apply_privacy_zones, set_privacy_zones
 from nerd_common.sports import family as sport_family
 
-from .config import KM_TO_MI, MAPTILER_KEY, STREAMS_DIR
+from .config import KM_TO_MI, MAPTILER_KEY, PRIVACY_ZONES_JSON, STREAMS_DIR
 from .data import load_segment_efforts, load_segments, mf
+
+# Every absolute coordinate this module publishes (PD.tracks, the home
+# thumbnails' framing, GEO_DATA via _load_trip_geo) is trimmed by the private
+# zones first. Fails closed: no zone file -> apply_privacy_zones raises.
+set_privacy_zones(PRIVACY_ZONES_JSON)
 
 # ── Pinned constants (analyst Pass-A recipe; see dashboard-spec "Places") ──────
 # COSLAT is the cosine of the RAW-extent midpoint latitude (40.9685) -- a frozen
@@ -182,6 +188,9 @@ def _load_tracks(act_by_id):
                     continue
                 raw.append((ln, la))
         if not raw:                       # blank-GPS (indoor) file -> skip
+            continue
+        raw = apply_privacy_zones(raw)    # never publish the doorstep
+        if raw is None:                   # the whole track was inside a zone
             continue
 
         dec = _stride_cap(_rdp(raw, RDP_EPS))
@@ -2003,6 +2012,9 @@ def _load_trip_geo(aid, cap=120):
             raw.append((ln, la, al if al is not None else 0.0,
                         gr if gr is not None else 0.0))
     if len(raw) < 2:
+        return None
+    raw = apply_privacy_zones(raw)        # coords + bbox below are published
+    if raw is None:
         return None
     xy = [(p[0], p[1]) for p in raw]
     idx = _rdp_keep(xy, RDP_EPS)

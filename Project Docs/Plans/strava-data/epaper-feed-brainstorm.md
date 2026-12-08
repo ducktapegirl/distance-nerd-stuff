@@ -301,7 +301,7 @@ against the real data; the numbers quoted are live as of the 2026-08-30 fetch.
 
 ## The Journey (idea 19), expanded
 
-Cumulative mileage as a road trip out of **92129**, following **real interstate geometry**.
+Cumulative mileage as a road trip out of **San Diego**, following **real interstate geometry**.
 Running heads east on I-8 → I-10 → I-40 to **Boston** (3,009 mi); riding heads southeast on
 I-8 → I-10 to **Austin** (1,345 mi). The two corridors share **1.1 %** of their geometry, so the
 cards read as genuinely different journeys rather than the same picture twice.
@@ -317,7 +317,7 @@ the monotonic all-time figure, not a rolling window):
 **How the route is built.** `strava-data/tools/gen_journey.py` pulls Natural Earth's
 `ne_10m_roads` (~50 MB, never committed — the same treatment `gen_basemap.py` gives its sources),
 keeps the 2,015 US major-highway segments, welds their endpoints into a routable graph, and
-shortest-paths from 92129 to each destination. It writes
+shortest-paths from San Diego to each destination. It writes
 `strava-data/assets/journey_routes.json` (25.7 KB): the routed polyline, its cumulative mileage,
 and the cities the road passes. **The dashboard build does no routing and no network I/O** — it
 reads that asset.

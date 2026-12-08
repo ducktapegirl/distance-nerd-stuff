@@ -20,7 +20,6 @@ on:
   pull_request:
     branches: [main]
     paths:
-      - "strava-data/data/**"
       - "strava-data/build_dashboard.py"
       - "strava-data/dashboard/**"
       - "strava-data/build_feed.py"
@@ -57,8 +56,21 @@ concurrency:
 jobs:
   build-and-qa:
     runs-on: ubuntu-latest
+    env:
+      # The Strava data lives in the private ducktapegirl/distance-nerd-data.
+      # Same-repo PRs (your branches, /issues branches) get the read-only
+      # deploy key; fork PRs and Dependabot get no secrets, so every step that
+      # needs the data is skipped for them and the rest still gates the PR.
+      HAS_DATA: ${{ secrets.DATA_READ_KEY != '' }}
     steps:
       - uses: actions/checkout@v4
+
+      - uses: actions/checkout@v4
+        if: env.HAS_DATA == 'true'
+        with:
+          repository: ducktapegirl/distance-nerd-data
+          path: strava-data/data
+          ssh-key: ${{ secrets.DATA_READ_KEY }}
 
       - uses: astral-sh/setup-uv@v5
 
@@ -72,6 +84,7 @@ jobs:
         run: uv run python tools/check_us_spelling.py
 
       - name: Build Strava dashboard
+        if: env.HAS_DATA == 'true'
         run: uv run python strava-data/build_dashboard.py
         env:
           # Unavailable to fork PRs by design. Absent -> the Places hero runs
@@ -91,6 +104,7 @@ jobs:
       # pass lives in tools/epaper_check.py, which needs Playwright and so
       # stays out of CI for the same reason the mobile pass does.
       - name: Build e-paper feed
+        if: env.HAS_DATA == 'true'
         run: uv run python strava-data/build_feed.py
 
       # Must run after the build: qa.py's Group B checks read the freshly
@@ -103,4 +117,5 @@ jobs:
       # which fails when new data makes hardcoded record-book copy false --
       # fix the copy, not the check. Needs no MAPTILER_KEY (passes Glow-only).
       - name: Run Strava QA suite
+        if: env.HAS_DATA == 'true'
         run: uv run python strava-data/qa.py

@@ -85,8 +85,7 @@ def build_xiao(bundle, today, now, sheets):
             xiao_cards.ROTATION, today_card), sheets),
         XIAO_PNG: pngs[today_card.id],
         XIAO_RAW: raws[today_card.id],
-        XIAO_RSS: xiao_rss.build_rss(today_card, raster.b64(pngs[today_card.id]), now,
-                                     bundle["athlete"]),
+        XIAO_RSS: xiao_rss.build_rss(today_card, raster.b64(pngs[today_card.id]), now),
     }
     for path, body in outputs.items():
         mode = "w" if isinstance(body, str) else "wb"
@@ -138,7 +137,7 @@ def main():
     today_card = card_of_the_day(cards, now)
     xiao, xiao_today = build_xiao(bundle, today, now, sheets)
     outputs = {
-        OUT_RSS: build_rss(cards, asof, bundle["athlete"]),
+        OUT_RSS: build_rss(cards, asof),
         OUT_PAGE: render_page(rotation_pool(cards), today_card),
         **_sheet(OUT_SHEET, lambda: render_contact_sheet(cards, asof, ROTATION, FAMILIES),
                  sheets),

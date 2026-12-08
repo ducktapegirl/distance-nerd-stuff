@@ -1,4 +1,4 @@
-"""Idea 19 - the Journey: cumulative mileage as a road trip out of 92129.
+"""Idea 19 - the Journey: cumulative mileage as a road trip out of San Diego.
 
 Running heads east on I-8 → I-10 → I-40 to Boston; riding heads southeast on
 I-8 → I-10 to Austin. Both follow **real interstate geometry**, shortest-pathed
@@ -17,7 +17,7 @@ is the long arc this card quietly builds toward.
 
 from . import geo
 
-ORIGIN = "92129"
+ORIGIN = "San Diego"
 
 
 def corridor(group):
