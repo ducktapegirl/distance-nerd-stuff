@@ -687,22 +687,35 @@ def check_privacy_zones_respected(rows, html):
 def check_no_personal_identifiers(rows, html):
     """
     Every published page (the Pages root, running-log/) is free of the
-    athlete's last name (read from the private athlete.json, never written into
-    this public repo) and of the home ZIP code. The feed once titled its RSS
-    with the full name and the Journey cards once started "out of" the ZIP.
+    athlete's last name and of the private words in privacy_terms.json (home
+    ZIP, neighborhood). Both are read from the private data repo, so none of
+    them is ever written into this public repo, this file included. The feed
+    once titled its RSS with the full name and the Journey cards once started
+    "out of" the ZIP.
+
+    Fails closed like the zone check: with no privacy_terms.json there is
+    nothing to check against, and a pass would be meaningless.
     """
     import json
-    from dashboard.config import DATA_DIR
-    # Lookarounds, not \b: a decimal point is a word boundary, so \bSan Diego\b
-    # matches inside the coordinate 32.92129.
-    words = ["(?<![\\d.])San Diego(?![\\d.])"]
+    from dashboard.config import DATA_DIR, PRIVACY_TERMS_JSON
+    try:
+        with open(PRIVACY_TERMS_JSON, encoding="utf-8") as f:
+            terms = [w.strip() for w in json.load(f).get("words", []) if w.strip()]
+    except OSError:
+        return False, "privacy_terms.json missing -- cannot verify the pages"
     try:
         with open(Path(DATA_DIR) / "athlete.json", encoding="utf-8") as f:
             last = (json.load(f).get("lastname") or "").strip()
         if last:
-            words.append("\\b%s\\b" % re.escape(last))
+            terms.append(last)
     except OSError:
         pass
+    if not terms:
+        return False, "no private words to check -- privacy_terms.json is empty"
+    # Lookarounds, not \b: a decimal point is a word boundary, so \b<zip>\b
+    # would match inside a coordinate whose digits happen to contain it. The
+    # trailing side allows a period, so a word that ends a sentence still counts.
+    words = ["(?<![\\w.])%s(?!\\w)" % re.escape(t) for t in terms]
     pat = re.compile("|".join(words), re.IGNORECASE)
     root = HTML_PATH.parent
     exts = {".html", ".xml", ".json"}
