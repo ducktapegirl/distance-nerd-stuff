@@ -52,6 +52,9 @@ Fresh git history — the old history stays in `Experiments`.
    - **Check `privacy_zones.json`.** It lives in the data repo and lists the home zones that
      `strava.html` trims. The Strava build refuses to run without it. Re-pick the zones with
      `uv run python tools/find_home_clusters.py`; its output prints to the terminal only.
+   - **Check `privacy_terms.json`.** Also in the data repo: the words (home ZIP, neighborhood)
+     that `strava-data/qa.py` makes sure no published page contains. Keeping them there is what
+     keeps them out of this public repo; the check fails if the file is missing.
    - **Cloud sessions:** add the data repo to the Claude GitHub App installation, attach it
      alongside this repo, then run `uv run python tools/link_data.py`.
 2. **`frontend-design` plugin** — enable via `/plugin` so the Strava viz/ideation agents can use it.

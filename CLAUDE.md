@@ -69,8 +69,10 @@ Rules that keep it private:
   no absolute position and doesn't need it.
 - **It fails closed:** with streams but no zone file, the Strava build raises rather than
   publishing untrimmed routes. `strava-data/qa.py`'s Privacy group fails if any published
-  coordinate pair falls in a zone, or if the athlete's last name or the home ZIP appears on
-  any page. Re-pick zones with `tools/find_home_clusters.py`, whose output prints to the
+  coordinate pair falls in a zone, or if the athlete's last name or a word from the data repo's
+  `privacy_terms.json` (home ZIP, neighborhood) appears on any page. Those words live only in
+  the private repo, so never write them into a check, a test or a doc here; with the file
+  missing, the check fails rather than passing. Re-pick zones with `tools/find_home_clusters.py`, whose output prints to the
   terminal only.
 - **The feed never reads identity from `athlete.json`.** RSS titles use `FEED_AUTHOR` and the
   byline card and feed description use `BYLINE`, both in `strava-data/feed/config.py`, chosen on
