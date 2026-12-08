@@ -72,20 +72,20 @@ jobs:
     if: ${{ github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success' }}
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       # The raw data lives in the PRIVATE repo ducktapegirl/distance-nerd-data,
       # checked out into the folder every script already reads. This public
       # repo never holds it. DATA_READ_KEY is a read-only
       # deploy key on that repo only. The build also needs its
       # privacy_zones.json and refuses to publish absolute GPS without it.
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           repository: ducktapegirl/distance-nerd-data
           path: strava-data/data
           ssh-key: ${{ secrets.DATA_READ_KEY }}
 
-      - uses: astral-sh/setup-uv@v5
+      - uses: astral-sh/setup-uv@v10.4.2
 
       - name: Install dependencies
         run: uv sync --no-dev  # build needs only runtime deps; skip Playwright (dev)
@@ -116,9 +116,9 @@ jobs:
       - name: Build e-paper feed
         run: uv run python strava-data/build_feed.py --no-sheets
 
-      - uses: actions/configure-pages@v4
+      - uses: actions/configure-pages@v6
 
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: running-log
 
@@ -129,5 +129,5 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - uses: actions/deploy-pages@v4
+      - uses: actions/deploy-pages@v5
         id: deployment

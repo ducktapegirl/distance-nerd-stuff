@@ -31,19 +31,19 @@ jobs:
       FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       # The raw data lives in the PRIVATE repo ducktapegirl/distance-nerd-data,
       # checked out into the folder every script already reads. This public
       # repo never holds it. DATA_WRITE_KEY is a write deploy
       # key on that repo only.
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           repository: ducktapegirl/distance-nerd-data
           path: strava-data/data
           ssh-key: ${{ secrets.DATA_WRITE_KEY }}
 
-      - uses: astral-sh/setup-uv@v5
+      - uses: astral-sh/setup-uv@v10.4.2
 
       - name: Install dependencies
         run: uv sync

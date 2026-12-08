@@ -63,16 +63,16 @@ jobs:
       # needs the data is skipped for them and the rest still gates the PR.
       HAS_DATA: ${{ secrets.DATA_READ_KEY != '' }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         if: env.HAS_DATA == 'true'
         with:
           repository: ducktapegirl/distance-nerd-data
           path: strava-data/data
           ssh-key: ${{ secrets.DATA_READ_KEY }}
 
-      - uses: astral-sh/setup-uv@v5
+      - uses: astral-sh/setup-uv@v10.4.2
 
       - name: Install dependencies
         run: uv sync --no-dev  # runtime deps only; Playwright is dev-only and unused here
