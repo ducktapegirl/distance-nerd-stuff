@@ -21,14 +21,15 @@ reader, this is a transport for a picture.
 from datetime import datetime, timezone
 from xml.sax.saxutils import escape
 
-from ..config import SITE
+from ..config import FEED_AUTHOR, SITE
 
 FEED_URL = f"{SITE}/feed_xiao.xml"
 NS = "https://ducktapegirl.github.io/distance-nerd-stuff/ns/xiao"
 
 
-def build_rss(card, png_b64, now, athlete):
-    who = f"{athlete.get('firstname', '')} {athlete.get('lastname', '')}".strip() or "athlete"
+def build_rss(card, png_b64, now):
+    title = (f"{FEED_AUTHOR} — this hour on the XIAO panel" if FEED_AUTHOR
+             else "This hour on the XIAO panel")
     hour = now.replace(minute=0, second=0, microsecond=0)
     stamp = hour.strftime("%a, %d %b %Y %H:%M:%S +0000")
     guid = f"{SITE}/feed_xiao/{card.id}/{hour.strftime('%Y-%m-%dT%HZ')}"
@@ -37,7 +38,7 @@ def build_rss(card, png_b64, now, athlete):
         '<?xml version="1.0" encoding="UTF-8"?>\n'
         f'<rss version="2.0" xmlns:dns="{NS}">\n'
         "  <channel>\n"
-        f"    <title>{escape(who)} — this hour on the XIAO panel</title>\n"
+        f"    <title>{escape(title)}</title>\n"
         f"    <link>{SITE}/epaper_xiao.html</link>\n"
         "    <description>One item: the card the 2.9-inch panel shows this hour, "
         "as text and as a four-color PNG.</description>\n"

@@ -20,7 +20,7 @@ OUT = os.path.normpath(os.path.join(HERE, "..", "assets", "journey_routes.json")
 SRC = ("https://raw.githubusercontent.com/nvkelso/natural-earth-vector/"
        "master/geojson/ne_10m_roads.geojson")
 
-HOME = (32.72, -117.16)          # San Diego, San Diego
+HOME = (32.72, -117.16)              # San Diego, city level on purpose: this repo is public
 HOME_LABEL = "San Diego"
 
 KEEP_TYPES = {"Major Highway", "Beltway"}
