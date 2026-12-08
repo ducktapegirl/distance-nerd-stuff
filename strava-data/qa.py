@@ -638,7 +638,90 @@ def check_segment_prs_top20(rows, html):
     return True, "%d bars, matching the CSV's top %d chartable segments" % (len(got), n_want)
 
 
+# ---------------------------------------------------------------------------
+# GROUP P — Privacy: what the public site must never carry
+# ---------------------------------------------------------------------------
+
+_NUM_ARRAY_RE = re.compile(r"\[\s*-?\d+(?:\.\d+)?(?:\s*,\s*-?\d+(?:\.\d+)?)+\s*\]")
+
+
+def check_privacy_zones_respected(rows, html):
+    """
+    No coordinate the page publishes may fall inside a private zone
+    (strava-data/data/privacy_zones.json, which lives in the private data
+    repo). Scans every numeric array literal in the whole page and reads it as
+    aligned pairs (items 0-1, 2-3, ...) in both (lng, lat) and (lat, lng)
+    order, so it catches GEO_DATA's flat coords, PD.tracks and any future
+    emitter of absolute GPS without knowing their keys.
+
+    Pairs must be aligned: reading across pairs (one point's lat with the next
+    point's lng) invents corner points that sit inside a zone near its edge
+    even though no route went there. Arrays keyed `bbox` are skipped: a
+    trimmed route's bbox corner can sit in a zone without the route visiting
+    it, and it reveals no point the route actually passed.
+    """
+    from dashboard.config import PRIVACY_ZONES_JSON
+    from nerd_common import geometry as G
+    G.set_privacy_zones(PRIVACY_ZONES_JSON)
+    if G.PRIVACY_ZONES is None:
+        return False, "privacy_zones.json missing -- cannot verify the page"
+    if not G.PRIVACY_ZONES:
+        return True, "zone file is an explicit [] -- nothing to check"
+    hits = pairs = 0
+    for m in _NUM_ARRAY_RE.finditer(html):
+        if re.search(r"bbox\"?\s*:\s*$", html[max(0, m.start() - 12):m.start()]):
+            continue            # a box, not a point -- see the docstring
+        nums = [float(x) for x in m.group()[1:-1].split(",")]
+        for a, b in zip(nums[0::2], nums[1::2]):
+            pairs += 1
+            if G.in_privacy_zone(a, b) or G.in_privacy_zone(b, a):
+                hits += 1
+    if hits:
+        return False, "%d coordinate pair(s) inside a privacy zone" % hits
+    if pairs < 1000:
+        return False, "only %d numeric pairs found -- payload shape changed?" % pairs
+    return True, "%d pairs scanned, none inside %d zone(s)" % (
+        pairs, len(G.PRIVACY_ZONES))
+
+
+def check_no_personal_identifiers(rows, html):
+    """
+    Every published page (the Pages root, running-log/) is free of the
+    athlete's last name (read from the private athlete.json, never written into
+    this public repo) and of the home ZIP code. The feed once titled its RSS
+    with the full name and the Journey cards once started "out of" the ZIP.
+    """
+    import json
+    from dashboard.config import DATA_DIR
+    # Lookarounds, not \b: a decimal point is a word boundary, so \bSan Diego\b
+    # matches inside the coordinate 32.92129.
+    words = ["(?<![\\d.])San Diego(?![\\d.])"]
+    try:
+        with open(Path(DATA_DIR) / "athlete.json", encoding="utf-8") as f:
+            last = (json.load(f).get("lastname") or "").strip()
+        if last:
+            words.append("\\b%s\\b" % re.escape(last))
+    except OSError:
+        pass
+    pat = re.compile("|".join(words), re.IGNORECASE)
+    root = HTML_PATH.parent
+    exts = {".html", ".xml", ".json"}
+    bad = []
+    n = 0
+    for p in sorted(root.rglob("*")):
+        if p.suffix not in exts or not p.is_file() or "source" in p.relative_to(root).parts:
+            continue
+        n += 1
+        if pat.search(p.read_text(encoding="utf-8", errors="replace")):
+            bad.append(str(p.relative_to(root)))
+    if bad:
+        return False, "identifier found in: " + ", ".join(bad[:6])
+    return True, "%d published page(s) clean (%d pattern(s))" % (n, len(words))
+
+
 CHECKS = [
+    ("Privacy",                  check_privacy_zones_respected),
+    ("Privacy",                  check_no_personal_identifiers),
     ("Places Hero -- HTML/JS",   check_places_no_duplicate_route),
     ("Places Hero -- HTML/JS",   check_places_terrain_pitch_baked_into_fit),
     ("Places Hero -- Trip Data", check_multiday_trip_day_counts),

@@ -9,7 +9,11 @@
 # Strava secrets & generated/runtime artifacts
 strava-data/.env
 strava-data/.strava_tokens.json
-strava-data/data/segments_map.html
+
+# Raw Strava data lives in the PRIVATE repo ducktapegirl/distance-nerd-data,
+# cloned into this folder (locally, in CI, and by tools/link_data.py in cloud
+# sessions). Never commit it here: this repo is public.
+strava-data/data/
 strava-export/.env
 strava-export/.strava_tokens.json
 

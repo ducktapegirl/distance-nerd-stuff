@@ -172,11 +172,11 @@ def _journey(b, group, pal, variant="map"):
     if j["lapped"]:
         title = f"{label.title()} · {total:,.0f} mi — {j['laps']:.1f}× the road to {dest}"
         summary = (f"{total:,.0f} miles {verb} is {j['laps']:.1f} times the "
-                   f"{cor['total_mi']:,.0f}-mile interstate route from San Diego to {dest}.")
+                   f"{cor['total_mi']:,.0f}-mile interstate route from {journey.ORIGIN} to {dest}.")
         second = f"{j['laps']:.1f}× THE ROAD TO {dest.upper()}"
     else:
         title = f"{label.title()} · {total:,.0f} mi — {j['remaining_mi']:,.0f} mi to {short}"
-        summary = (f"Measured along {cor['road']} out of San Diego, {total:,.0f} miles {verb} puts "
+        summary = (f"Measured along {cor['road']} out of {journey.ORIGIN}, {total:,.0f} miles {verb} puts "
                    f"you past {behind} with {j['remaining_mi']:,.0f} miles to {ahead} — "
                    f"{j['route_frac'] * 100:.0f}% of the {cor['total_mi']:,.0f}-mile road to "
                    f"{dest}.")

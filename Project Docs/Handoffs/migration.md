@@ -34,6 +34,26 @@ Fresh git history — the old history stays in `Experiments`.
    gh secret set SMTP_PASSWORD        --repo ducktapegirl/distance-nerd-stuff
    gh secret set ALERT_TO             --repo ducktapegirl/distance-nerd-stuff
    ```
+1b. **Private data repo** (since 2026-12). The raw Strava data lives in the **private**
+   `ducktapegirl/distance-nerd-data`, not in this public repo. Set it up as follows:
+   - **Clone it locally** into the folder every script reads:
+     `git clone git@github.com:ducktapegirl/distance-nerd-data strava-data/data`
+   - **Add two SSH deploy keys** on the data repo, and store each private half as a secret on
+     this repo:
+     ```bash
+     ssh-keygen -t ed25519 -N "" -C "dns-data-write" -f data_write
+     ssh-keygen -t ed25519 -N "" -C "dns-data-read"  -f data_read
+     gh repo deploy-key add data_write.pub --repo ducktapegirl/distance-nerd-data --allow-write --title "fetch (write)"
+     gh repo deploy-key add data_read.pub  --repo ducktapegirl/distance-nerd-data --title "deploy + PR checks (read)"
+     gh secret set DATA_WRITE_KEY --repo ducktapegirl/distance-nerd-stuff < data_write
+     gh secret set DATA_READ_KEY  --repo ducktapegirl/distance-nerd-stuff < data_read
+     ```
+     Then delete the four local key files.
+   - **Check `privacy_zones.json`.** It lives in the data repo and lists the home zones that
+     `strava.html` trims. The Strava build refuses to run without it. Re-pick the zones with
+     `uv run python tools/find_home_clusters.py`; its output prints to the terminal only.
+   - **Cloud sessions:** add the data repo to the Claude GitHub App installation, attach it
+     alongside this repo, then run `uv run python tools/link_data.py`.
 2. **`frontend-design` plugin** — enable via `/plugin` so the Strava viz/ideation agents can use it.
 3. **Deploy workflow** — finish `.github/workflows/deploy.yml` (pick Netlify / GitHub Pages / Cloudflare Pages, add its secret, remove the `if: false` guard).
 4. **Local Strava fetch (optional)** — to run `strava-data/fetch.py` locally, create `strava-data/.env` + `.strava_tokens.json` (gitignored), or reuse the credentials in `strava-export/`.
