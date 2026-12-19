@@ -1065,6 +1065,24 @@ main {{
   .pr-grid {{ grid-template-columns: repeat(2, 1fr); }}
   .type-stat-grid {{ grid-template-columns: repeat(3, 1fr); }}
 }}
+@media (max-width: 760px) {{
+  /* Training Notes: the desktop row's fixed tracks + gaps (338px) leave the
+     1fr text column too narrow below 760px (only ~209-328px at 641-760px) and
+     collapse it to 0 at phone widths, so the expanded note wraps one glyph per
+     line. At 760px and below, two lines instead: badge / date / miles /
+     chevron on top, the note spanning the full row below. DOM order is built
+     by the JS and stays unchanged; grid areas place each child. */
+  .note-row {{
+    grid-template-columns: auto auto 1fr 14px;
+    grid-template-areas: "badge date miles chev" "text text text text";
+    column-gap: 8px; row-gap: 6px;
+  }}
+  .note-row > .type-badge {{ grid-area: badge; }}
+  .note-row > .note-date  {{ grid-area: date; }}
+  .note-row > .note-miles {{ grid-area: miles; }}
+  .note-row > .note-text  {{ grid-area: text; }}
+  .note-row > .chev       {{ grid-area: chev; justify-self: end; }}
+}}
 @media (max-width: 640px) {{
   .stat-grid {{ grid-template-columns: repeat(2, 1fr); }}
   .type-stat-grid {{ grid-template-columns: repeat(2, 1fr); }}
@@ -1079,22 +1097,6 @@ main {{
   .filter-pill {{ min-height: 40px; padding: 6px 14px; }}
   .chart-toggle button {{ min-height: 40px; padding: 6px 12px; }}
   .js-plotly-plot {{ max-width: 100%; }}
-
-  /* Training Notes: the desktop row's fixed tracks + gaps (338px) outgrow a
-     phone-width list and collapse the 1fr text column to 0, so the expanded
-     note wraps one glyph per line. Two lines instead: badge / date / miles /
-     chevron on top, the note spanning the full row below. DOM order is built
-     by the JS and stays unchanged; grid areas place each child. */
-  .note-row {{
-    grid-template-columns: auto auto 1fr 14px;
-    grid-template-areas: "badge date miles chev" "text text text text";
-    column-gap: 8px; row-gap: 6px;
-  }}
-  .note-row > .type-badge {{ grid-area: badge; }}
-  .note-row > .note-date  {{ grid-area: date; }}
-  .note-row > .note-miles {{ grid-area: miles; }}
-  .note-row > .note-text  {{ grid-area: text; }}
-  .note-row > .chev       {{ grid-area: chev; justify-self: end; }}
 
   /* #1 Topnav: stack title over date, compact switch button */
   .topnav-row {{ padding: 0 14px; }}
