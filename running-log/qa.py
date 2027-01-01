@@ -312,6 +312,21 @@ def check_year_clock_present(rows, html):
     return True, "yc-svg and yc-years present"
 
 
+def check_art_full_screen(rows, html):
+    """Every Art piece is wrapped in a full-screen stage, and the shared
+    CSS/JS (nerd_common.art_fullscreen) is on the page exactly once -- a second
+    copy would bind the click handler twice, opening and closing in one click."""
+    bad = [i for i in ("yc-svg", "aw-svg", "ac-svg")
+           if not re.search(r'<div class="afs-stage[^>]*>\s*<div class="afs-frame">\s*'
+                            r'<svg id="%s"' % i, html)]
+    if bad:
+        return False, "not in a full-screen stage: %s" % ", ".join(bad)
+    n = html.count("new CustomEvent('afs-change')")
+    if n != 1:
+        return False, "full-screen script on the page %d times, expected 1" % n
+    return True, "all pieces wrapped, shared script present once"
+
+
 def check_year_clock_css_vars(rows, html):
     """.yc-month/.yc-num/.yc-sub should use CSS vars, not hardcoded hex fills."""
     hex_fill = re.compile(r'fill\s*:\s*#')
@@ -396,6 +411,7 @@ CHECKS = [
     ("HTML Structure",   check_detail_panel_no_hex),
     ("HTML Structure",   check_easy_pace_no_fill),
     ("HTML Structure",   check_year_clock_present),
+    ("HTML Structure",   check_art_full_screen),
     ("HTML Structure",   check_track_laps_card),
     ("Theme & CSS",      check_year_clock_css_vars),
     ("Theme & CSS",      check_theme_system),

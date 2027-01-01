@@ -2052,13 +2052,12 @@ Every activity of a calendar year in one figure, with a picker for each year pre
   unknown year keeps the default); a year-button click or arrow key writes `#art?year=YYYY` back
   with `replaceState`, so the address bar is always a shareable link. The Running Log's Year
   Clock follows the same contract.
-- **Full screen (2027-01-01).** A button in the artwork's top-right corner opens `#art-stage` (art,
-  legend, year picker) full screen; the same button, Esc or browser Back closes it. Where element
-  full screen is missing (iPhone) or refused, `ART_JS` moves the stage to `<body>` as a fixed
-  overlay — it has to leave the card, whose `backdrop-filter` and `overflow: hidden` would contain
-  and clip a fixed child. Both paths share one layout, `.art-full`: controls beside the square in
-  landscape, under it in portrait. On phones the in-SVG type would be 6–9 px, so the readout moves
-  to HTML (`#art-fs-read`), the center keeps only the year, and the month labels grow.
+- **Full screen (2027-01-01), all four pieces.** The button opens a piece with its controls full
+  screen; the same button, Esc or browser Back closes it. Shared with the Running Log through
+  `nerd_common/art_fullscreen.py`, whose docstring covers the layout and the iPhone overlay. Here,
+  the in-SVG type would be 6–9 px on a phone, so the readout moves to HTML (`#art-fs-read`), the
+  center keeps only the year, and the month labels grow. Contour Field stretches to fill the
+  screen (`afs-fill`; a ridge has no true proportions) and swaps its tooltip for `#co-read`.
 
 ### Rules this view has that the others do not
 

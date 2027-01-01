@@ -24,6 +24,7 @@ animation respects `prefers-reduced-motion`.
 
 import math
 
+from nerd_common.art_fullscreen import stage
 from nerd_common.geometry import fit, path, set_streams_dir, simplify, track
 
 from .art_year import prepare
@@ -119,15 +120,15 @@ def art_tangle_html(rows):
 
     return (
         "<style>%s</style>" % _css()
-        + '<svg id="tg-svg" viewBox="0 0 %d %d" style="--tg-len:%.0f" '
+        + stage("Tangle", '<svg id="tg-svg" viewBox="0 0 %d %d" style="--tg-len:%.0f" '
           'role="img" aria-label="Every one of %d looped GPS routes drawn as a '
           'single unbroken line, each starting where the last one ended.">'
           '<path id="tg-path" d="%s" fill="none" stroke="%s" '
           'stroke-width="0.9" stroke-linejoin="round" stroke-linecap="round" '
           'opacity="0.72"/></svg>'
-          % (S, S, approx, len(kept), d, _paint("tg-line"))
-        + '<div class="tg-bar"><button type="button" id="tg-replay">'
-          'Draw it again</button></div>'
+          % (S, S, approx, len(kept), d, _paint("tg-line")),
+          '<div class="tg-bar"><button type="button" id="tg-replay">'
+          'Draw it again</button></div>')
         + '<script>%s</script>' % TG_JS
     )
 

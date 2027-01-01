@@ -31,6 +31,8 @@ light theme ships broken.
 import datetime
 import json
 
+from nerd_common.art_fullscreen import SMALL, stage
+
 from dashboard.config import (
     EASY_COLOR, LONG_COLOR, RACE_COLOR, TEMPO_COLOR, TYPE_LABELS, WORKOUT_COLOR,
 )
@@ -95,7 +97,10 @@ _AW_CSS_BODY = """
   font-size:13px; color:var(--text-secondary,#94a3b8); }
 #aw-readout b { color:var(--text-primary,#e2e8f0); font-weight:600; }
 @media (max-width:600px) { .aw-bar button { padding:7px 11px; } }
-"""
+/* full screen on a phone: 15-unit type is 6px there; 21 is what still fits the
+   left margin the year labels live in */
+@media SMALL_SCREEN { .afs-full #aw-svg text { font-size:21px; letter-spacing:0; } }
+""".replace("SMALL_SCREEN", SMALL)
 
 
 def _css():
@@ -224,12 +229,12 @@ def art_weave_html(rows):
 
     return (
         "<style>%s</style>" % _css()
-        + '<svg id="aw-svg" viewBox="0 0 %d %d" role="img" '
+        + stage("Woven Weeks", '<svg id="aw-svg" viewBox="0 0 %d %d" role="img" '
           'aria-label="Every run of four years woven as cloth: seven day-of-week '
           'columns crossed by %d week rows, each run a slub whose length is its '
-          'mileage.">%s</svg>' % (S, S, nrow, "".join(parts))
-        + '<div class="aw-bar" id="aw-legend">%s</div>' % legend
-        + '<p id="aw-readout"></p>'
+          'mileage.">%s</svg>' % (S, S, nrow, "".join(parts)),
+          '<div class="aw-bar" id="aw-legend">%s</div>' % legend
+          + '<p id="aw-readout" class="afs-read"></p>', cls="afs-above")
         + '<script id="aw-data" type="application/json">%s</script>' % blob
         + "<script>%s</script>" % AW_JS
     )

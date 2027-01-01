@@ -39,6 +39,7 @@ from .art_contour import art_contour_html
 from .art_signature import art_signature_html
 from .art_tangle import art_tangle_html
 from .art_year import art_fragment
+from nerd_common.art_fullscreen import ASSETS as ART_FULLSCREEN
 from .theme import fig_html
 
 # Ordered nav sections. First entry is the default (shown for a missing/unknown
@@ -534,6 +535,7 @@ def _assemble_html(*, date_range, stats_html, nav_links, theme_buttons, js,
 
 <section id="view-art" class="view">
   <div class="section-anchor">Art</div>
+  {ART_FULLSCREEN}
   <div class="card">
     <div class="card-title">Years in Motion</div>
     {art_html}

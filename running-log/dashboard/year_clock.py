@@ -18,6 +18,8 @@ import json
 import math
 from datetime import date
 
+from nerd_common.art_fullscreen import stage
+
 from dashboard.config import MONTH_ABBR, TYPE_COLORS, TYPE_LABELS
 from dashboard.data import map_type, maybe_float
 
@@ -188,21 +190,26 @@ def year_clock_html(rows):
         'style="background:%s"></span>%s</span>' % (TYPE_COLORS[t], labels[t])
         for t in ("easy", "long", "tempo", "workout", "race"))
 
+    # The color toggle sits in the card's header, which full screen leaves behind,
+    # so the stage carries a second copy; template.py syncs them by data-mode.
+    toggle = ('<button class="yc-toggle" data-mode="type">Workout Type</button>'
+              '<button class="yc-toggle active" data-mode="intensity">Miles Intensity</button>')
+    svg = '<svg id="yc-svg" viewBox="0 0 %d %d">%s</svg>' % (S, S, layers)
+    side = f"""
+      <div class="hm-mode-toggle yc-mode afs-only">{toggle}</div>
+      <div class="yc-legend yc-legend-type" data-mode="type" hidden>{legend_type}</div>
+      <div class="yc-legend yc-legend-intensity" data-mode="intensity">Spoke length is mileage.</div>
+      <p id="yc-readout" class="afs-read"></p>
+      <div class="yc-bar" id="yc-years">{"".join(picker)}</div>"""
+
     return f"""
     <div class="card yc-card">
       <div class="card-header">
         <div class="card-title">Year Clock</div>
         <div class="hm-mode-toggle">
-          <button class="yc-toggle" data-mode="type">Workout Type</button>
-          <button class="yc-toggle active" data-mode="intensity">Miles Intensity</button>
+          {toggle}
         </div>
       </div>
-      <svg id="yc-svg" viewBox="0 0 {S} {S}">
-        {layers}
-      </svg>
-      <div class="yc-legend yc-legend-type" data-mode="type" hidden>{legend_type}</div>
-      <div class="yc-legend yc-legend-intensity" data-mode="intensity">Spoke length is mileage.</div>
-      <p id="yc-readout"></p>
-      <div class="yc-bar" id="yc-years">{"".join(picker)}</div>
+      {stage("Year Clock", svg, side, style="--afs-max:560px")}
       <script id="yc-data" type="application/json">{data_json}</script>
     </div>"""

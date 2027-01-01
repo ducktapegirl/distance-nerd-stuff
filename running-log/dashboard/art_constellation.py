@@ -28,6 +28,8 @@ statement of both rules.
 import datetime
 import json
 
+from nerd_common.art_fullscreen import SMALL, stage
+
 from dashboard.config import EASY_COLOR, RACE_COLOR
 from dashboard.data import maybe_float
 
@@ -67,7 +69,10 @@ _AC_CSS_BODY = """
   color:var(--text-secondary,#94a3b8); }
 #ac-readout b { color:var(--text-primary,#e2e8f0); font-weight:600; }
 #ac-readout .ac-note { display:block; margin-top:4px; font-style:italic; }
-"""
+/* full screen on a phone: 15-unit type is 6px there */
+@media SMALL_SCREEN { .afs-full #ac-svg text { font-size:20px; letter-spacing:0; }
+  .afs-full #ac-svg text[text-anchor="end"] { font-size:17px; } }
+""".replace("SMALL_SCREEN", SMALL)
 
 
 def _css():
@@ -191,13 +196,14 @@ def art_constellation_html(rows):
 
     return (
         "<style>%s</style>" % _css()
-        + '<svg id="ac-svg" viewBox="0 0 %d %d" role="img" '
+        + stage("Constellation", '<svg id="ac-svg" viewBox="0 0 %d %d" role="img" '
           'aria-label="All %d runs of four years plotted on one calendar year: '
           'horizontal is day of year, vertical is distance. A ring around a '
           'dot marks a race. The gaps are the subject.">%s</svg>'
-          % (S, S, len(runs), "".join(parts))
-        + '<p id="ac-readout">Drag a finger across the field for that day’s '
-          'log entry. %d of %d runs left a note.</p>' % (n_note, len(runs))
+          % (S, S, len(runs), "".join(parts)),
+          '<p id="ac-readout" class="afs-read">Drag a finger across the field for that day’s '
+          'log entry. %d of %d runs left a note.</p>' % (n_note, len(runs)),
+          cls="afs-above")
         + '<script id="ac-data" type="application/json">%s</script>' % blob
         + "<script>%s</script>" % AC_JS
     )

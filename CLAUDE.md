@@ -523,6 +523,10 @@ pages follow. Read this before touching one.
   as a single string (`art_year.py:art_fragment` is the shape). The Year Clock predates this and
   spreads its CSS and JS across `template.py`; that split is what the rule exists to avoid, so do
   not copy it for anything new.
+- **Full screen is shared**: wrap a piece's `<svg>` and controls in `stage()` from
+  `nerd_common/art_fullscreen.py`; each page emits its `ASSETS` once at the top of the Art view.
+  Never copy that CSS/JS into a piece. Use `afs-above` if marks reach the top-right corner,
+  `afs-fill` if the art may stretch, and enlarge in-SVG type under `SMALL`. Both `qa.py`s check it.
 - **Namespace every id.** SVG `<defs>` ids share one document namespace with each other *and* with
   the Plotly chart divs, so an unprefixed id silently cross-wires.
 - **Determinism is a hard requirement.** Same CSV in, same SVG out: no `random()`, no wall clock,

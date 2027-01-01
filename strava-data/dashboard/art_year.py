@@ -22,6 +22,7 @@ import os
 from collections import defaultdict
 from datetime import date, datetime
 
+from nerd_common.art_fullscreen import SMALL, stage
 from nerd_common.geometry import path, set_streams_dir, simplify, track
 from nerd_common.sports import FAMILY as SPORT_FAMILY
 from nerd_common.sports import art_family, sport_name
@@ -345,79 +346,29 @@ ART_CSS = """
 #art-hint{font-size:12px;color:var(--text-secondary);opacity:.8;min-height:1.2em;
   text-align:center;margin-top:8px}
 
-/* Full screen. #art-stage gets .art-full from ART_JS, whether the browser put it
-   in real full screen or (iPhone, which has no element full screen) it was moved
-   to <body> as a fixed overlay -- one layout either way. The square takes the
-   short side of the screen and the controls take whatever the long side leaves:
-   beside it in landscape, under it in portrait. */
-.art-frame{position:relative;max-width:720px;margin:0 auto}
-#art-fs{position:absolute;top:0;right:0;width:44px;height:44px;padding:0;
-  display:flex;align-items:center;justify-content:center;background:none;border:none;
-  border-radius:10px;color:var(--text-secondary);cursor:pointer;
-  -webkit-tap-highlight-color:transparent}
-#art-fs:hover{color:var(--text-primary)}
-#art-fs:focus-visible{outline:2px solid var(--accent);outline-offset:-4px}
-#art-fs svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;
-  stroke-linecap:round;stroke-linejoin:round}
-#art-fs .art-fs-out,#art-stage.art-full .art-fs-in{display:none}
-#art-stage.art-full .art-fs-out{display:block}
-#art-fs-title,#art-fs-read,.art-edge{display:none}
-#art-stage.art-full .art-edge{display:block}
-
-#art-stage.art-full{position:fixed;inset:0;z-index:200;box-sizing:border-box;
-  width:100%;height:100%;margin:0;overflow:auto;background:var(--art-bg);
-  display:flex;align-items:center;justify-content:center;gap:clamp(12px,3vw,48px);
-  padding:16px}
-#art-stage.art-full .art-frame{position:static;flex:none;max-width:none;margin:0;
-  --art-side:clamp(210px,24vw,300px);
-  width:min(100vh - 32px,100vw - var(--art-side) - 32px - clamp(12px,3vw,48px))}
-@supports (height:100dvh){
-  #art-stage.art-full .art-frame{
-    width:min(100dvh - 32px,100vw - var(--art-side) - 32px - clamp(12px,3vw,48px))}
-}
-#art-stage.art-full #art-svg{max-width:none;border-radius:0}
-#art-stage.art-full #art-fs{top:8px;right:8px;z-index:1}
-#art-stage.art-full .art-side{flex:none;width:clamp(210px,24vw,300px)}
-#art-stage.art-full #art-fs-title{display:block;font-size:20px;font-weight:600;
-  color:var(--text-primary);text-align:center;margin:0 0 20px}
-#art-stage.art-full .art-bar button{min-height:36px}
+/* Full screen: layout and button are nerd_common.art_fullscreen's. */
+#art-fs-read,.art-edge{display:none}
+.afs-full .art-edge{display:block}
 /* two lines reserved, so the centered column holds still as the hint comes and goes */
-#art-stage.art-full #art-hint{min-height:3em}
-
-@media (orientation:portrait){
-  #art-stage.art-full{flex-direction:column;justify-content:flex-start;gap:12px;
-    padding:0 0 16px}
-  #art-stage.art-full .art-frame{width:min(100vw,100vh - 320px);margin-top:60px}
-  #art-stage.art-full .art-side{width:100%;max-width:560px;padding:0 16px;
-    box-sizing:border-box}
-  #art-stage.art-full #art-fs-title{position:absolute;top:0;left:20px;
-    line-height:60px;margin:0}
-}
+.afs-full #art-hint{min-height:3em}
 /* On a phone the square is ~375px, so the type inside it is 6-9px. Move the
    readout out into HTML at a real size, keep only the year in the middle, and
    enlarge the month labels (22 is the most that stays inside the viewBox). */
-@media (max-width:640px),(max-height:520px){
-  #art-stage.art-full .art-mon{font-size:22px;letter-spacing:.5px}
-  #art-stage.art-full #art-rd-detail,
-  #art-stage.art-full .art-rd-default text+text{display:none!important}
-  #art-stage.art-full .art-rd-default{display:block!important}
-  #art-stage.art-full .art-rd-default text{font-size:76px;transform:translateY(30px)}
-  #art-stage.art-full #art-hint{display:none}
-  #art-stage.art-full #art-fs-read{display:flex;flex-direction:column;
+@media SMALL_SCREEN{
+  .afs-full .art-mon{font-size:22px;letter-spacing:.5px}
+  .afs-full #art-rd-detail,
+  .afs-full .art-rd-default text+text{display:none!important}
+  .afs-full .art-rd-default{display:block!important}
+  .afs-full .art-rd-default text{font-size:76px;transform:translateY(30px)}
+  .afs-full #art-hint{display:none}
+  .afs-full .afs-side>#art-fs-read{display:flex;flex-direction:column;
     justify-content:center;gap:4px;min-height:84px;text-align:center;
     font-size:14px;line-height:1.35;color:var(--text-secondary)}
   #art-fs-read b{font-size:17px;font-weight:600;color:var(--text-primary);
     display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
   #art-fs-read b:empty,#art-fs-read span:empty{display:none}
 }
-@media (orientation:landscape) and (max-height:520px){
-  #art-stage.art-full{padding:8px 16px}
-  #art-stage.art-full .art-frame{width:min(100vh - 16px,58vw)}
-  #art-stage.art-full .art-side{flex:1 1 0;width:auto;max-width:340px}
-  #art-stage.art-full #art-fs-title{display:none}
-  #art-stage.art-full .art-bar{margin-top:8px}
-}
-"""
+""".replace("SMALL_SCREEN", SMALL)
 
 ART_JS = """
 (function(){
@@ -427,7 +378,6 @@ ART_JS = """
   var fDate=document.getElementById('art-rd-date'), fName=document.getElementById('art-rd-name');
   var fStat=document.getElementById('art-rd-stat'), fSport=document.getElementById('art-rd-sport');
   if(!art) return;
-  var stage=document.getElementById('art-stage'), fsBtn=document.getElementById('art-fs');
   var rDate=document.getElementById('art-fs-date'), rName=document.getElementById('art-fs-name');
   var rStat=document.getElementById('art-fs-stat');
   var layers={}, off={}, cur=null, yr=null, spokes={}, traces={}, def=null;
@@ -576,53 +526,8 @@ ART_JS = """
     if(i>=0 && i<ys.length){ pickYear(ys[i]); e.preventDefault(); }
   });
 
-  // Full screen: the real thing where the browser has it, else (iPhone, or a
-  // refused request) a fixed overlay. The overlay has to leave the card for
-  // <body>: .card's backdrop-filter and overflow:hidden would contain and clip
-  // a fixed child. `hole` keeps the card's height so the page does not jump.
-  var hole=null, inerted=[];
-  function setFull(on){
-    stage.classList.toggle('art-full',on);
-    fsBtn.setAttribute('aria-label', on ? 'Exit full screen' : 'View full screen');
-    fsBtn.title = on ? 'Exit full screen' : 'Full screen';
-    select(null);
-  }
-  function openOverlay(){
-    if(hole) return;
-    hole=document.createElement('div');
-    hole.style.height=stage.offsetHeight+'px';
-    stage.parentNode.insertBefore(hole,stage);
-    inerted=Array.prototype.filter.call(document.body.children,function(el){ return !el.inert; });
-    inerted.forEach(function(el){ el.inert=true; });
-    document.body.appendChild(stage);
-    stage.setAttribute('role','dialog'); stage.setAttribute('aria-modal','true');
-    document.documentElement.style.overflow='hidden';
-    setFull(true); fsBtn.focus({preventScroll:true});
-  }
-  function closeOverlay(){
-    if(!hole) return;
-    inerted.forEach(function(el){ el.inert=false; });
-    hole.parentNode.replaceChild(stage,hole); hole=null;
-    stage.removeAttribute('role'); stage.removeAttribute('aria-modal');
-    document.documentElement.style.overflow='';
-    setFull(false); fsBtn.focus({preventScroll:true});
-  }
-  function exitFull(){
-    if(hole) closeOverlay();
-    else if(document.fullscreenElement===stage) document.exitFullscreen();
-  }
-  fsBtn.addEventListener('click',function(){
-    if(stage.classList.contains('art-full')){ exitFull(); return; }
-    if(!stage.requestFullscreen){ openOverlay(); return; }
-    var p=stage.requestFullscreen();
-    if(p && p.catch) p.catch(openOverlay);
-  });
-  document.addEventListener('fullscreenchange',function(){
-    if(!hole) setFull(document.fullscreenElement===stage); });
-  document.addEventListener('keydown',function(e){ if(e.key==='Escape') closeOverlay(); });
-  // browser Back to another tab must not leave the overlay covering it
-  window.addEventListener('hashchange',function(){
-    if(location.hash.replace('#','').split('?')[0]!=='art') exitFull(); });
+  // opening or closing full screen starts from a clean year
+  art.closest('.afs-stage').addEventListener('afs-change',function(){ select(null); });
 
   setYear(yearFromHash() || D.start);
 })();
@@ -715,9 +620,7 @@ def art_fragment(rows):
     data = {"act": meta, "ndays": ndays_map, "start": str(start), "hint": hint,
             "years": sorted(years)}
     scrim_color = ink("art-bg", ART_BG, True)
-    return (
-        "<style>" + ART_CSS + "</style>\n"
-        '<div id="art-stage" aria-label="Years in Motion">\n<div class="art-frame">\n'
+    svg = (
         '<svg id="art-svg" viewBox="0 0 %d %d" xmlns="http://www.w3.org/2000/svg">\n' % (S, S)
         + '<defs><radialGradient id="art-scrim">'
           '<stop offset="0" stop-color="%s" stop-opacity="0.93"/>'
@@ -729,16 +632,14 @@ def art_fragment(rows):
           '<stop offset="1" stop-color="%s" stop-opacity="0"/>'
           '</linearGradient></defs>\n' % ((scrim_color,) * 5)
         + '<rect width="%d" height="%d" fill="%s"/>\n' % (S, S, scrim_color)
-        + layers + "\n" + detail + "\n</svg>\n"
-        '<button type="button" id="art-fs" aria-label="View full screen" title="Full screen">'
-        '<svg class="art-fs-in" viewBox="0 0 20 20" aria-hidden="true">'
-        '<path d="M7 3H3v4M13 3h4v4M17 13v4h-4M7 17H3v-4"/></svg>'
-        '<svg class="art-fs-out" viewBox="0 0 20 20" aria-hidden="true">'
-        '<path d="M4 4l12 12M16 4L4 16"/></svg></button>\n</div>\n'
-        '<div class="art-side">\n<div id="art-fs-title">Years in Motion</div>\n'
-        '<div id="art-fs-read"><span id="art-fs-date"></span><b id="art-fs-name"></b>'
-        '<span id="art-fs-stat"></span></div>\n'
+        + layers + "\n" + detail + "\n</svg>")
+    side = (
+        '<div id="art-fs-read" class="afs-read"><span id="art-fs-date"></span>'
+        '<b id="art-fs-name"></b><span id="art-fs-stat"></span></div>\n'
         '<div class="art-bar" id="art-legend">' + legend + "</div>\n"
         '<div class="art-bar" id="art-years">' + "".join(picker) + "</div>\n"
-        '<div id="art-hint"></div>\n</div>\n</div>\n'
-        "<script>\nwindow.ART_DATA=" + _js_json(data) + ";\n" + ART_JS + "</script>\n")
+        '<div id="art-hint"></div>')
+    return (
+        "<style>" + ART_CSS + "</style>\n"
+        + stage("Years in Motion", svg, side, style="--afs-bg:var(--art-bg)")
+        + "<script>\nwindow.ART_DATA=" + _js_json(data) + ";\n" + ART_JS + "</script>\n")

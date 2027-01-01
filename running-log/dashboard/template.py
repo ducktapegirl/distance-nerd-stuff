@@ -3,6 +3,8 @@ raw-string that drive the dashboard's client-side interactivity."""
 
 import json
 
+from nerd_common.art_fullscreen import SMALL
+
 from dashboard.config import (
     ACCENT, ACCENT_DIM, ACCENT_GLOW, BG_BASE, BG_ELEVATED, BG_GLASS, BG_SURFACE,
     BORDER, BORDER_SUBTLE, EASY_COLOR, LONG_COLOR, RACE_COLOR, TEMPO_COLOR,
@@ -690,6 +692,16 @@ main {{
 .yc-bar button.partial::after {{ content: '•'; color: var(--accent); margin-left: 4px; }}
 @media (max-width: 480px) {{
   .yc-bar button {{ padding: 6px 10px; font-size: 12px; }}
+}}
+/* Full screen (nerd_common.art_fullscreen). On a phone the in-SVG type would be
+   ~6px, so the subtitle moves to the readout and what stays gets bigger. */
+.yc-mode {{ align-self: center; margin-bottom: 10px; }}
+.afs-full #yc-svg {{ touch-action: none; }}
+.afs-full .yc-bar button {{ padding: 6px 8px; font-size: 12px; }}   /* five years on one line */
+@media {SMALL} {{
+  .afs-full .yc-month {{ font-size: 22px; letter-spacing: 0; }}
+  .afs-full .yc-sub {{ display: none; }}
+  .afs-full .yc-num {{ font-size: 76px; transform: translateY(30px); }}
 }}
 
 /* PR cards */
@@ -1422,7 +1434,12 @@ document.querySelectorAll('.hm-toggle').forEach(btn => {
   function showHover(hit) {
     if (hovered) { hovered.classList.remove('yc-hover'); hovered = null; }
     if (!hit) {
-      if (readout) readout.innerHTML = '';
+      // .afs-small: seen only where full screen hides the SVG's own subtitle
+      if (readout) {
+        readout.innerHTML = '<span class="afs-small"></span>';
+        readout.firstChild.textContent = !yr ? '' : Array.from(
+          layers[yr].querySelectorAll('.yc-sub'), t => t.textContent).join(' · ');
+      }
       return;
     }
     var spoke = spokes[hit.dataset.date];
@@ -1436,6 +1453,28 @@ document.querySelectorAll('.hm-toggle').forEach(btn => {
 
   svg.addEventListener('mousemove', e => showHover(e.target.closest('.yc-hit')));
   svg.addEventListener('mouseleave', () => showHover(null));
+
+  // Full screen on touch: drag a hand around the year. A day is a few px of arc,
+  // far under a tap target. Inline, a touch still scrolls the page as before.
+  var stage = svg.closest('.afs-stage');
+  function scrub(e) {
+    if (!stage.classList.contains('afs-full')) return;
+    e.preventDefault();
+    var r = svg.getBoundingClientRect(), t = e.touches[0];
+    var x = t.clientX - (r.left + r.width / 2), y = t.clientY - (r.top + r.height / 2);
+    if (Math.hypot(x, y) < r.width * 0.12) { showHover(null); return; }
+    var ang = Math.atan2(y, x), best = null, bd = 9;
+    layers[yr].querySelectorAll('.yc-hit').forEach(h => {
+      var a = Math.atan2(h.y2.baseVal.value - 450, h.x2.baseVal.value - 450);
+      var d = Math.abs(a - ang);
+      if (d > Math.PI) d = 2 * Math.PI - d;
+      if (d < bd) { bd = d; best = h; }
+    });
+    showHover(best);
+  }
+  svg.addEventListener('touchstart', scrub, { passive: false });
+  svg.addEventListener('touchmove', scrub, { passive: false });
+  stage.addEventListener('afs-change', () => { select(null); showHover(null); });
 
   // Year Clock's own color-mode toggle -- deliberately separate from the
   // Training Calendar's .hm-toggle group (see the comment above it) so the
@@ -1489,6 +1528,7 @@ document.querySelectorAll('.hm-toggle').forEach(btn => {
     yr = y;
     rebuildSpokes(y);
     updateButtons(y);
+    showHover(null);
   }
 
   function fadeToYear(y) {
@@ -1499,6 +1539,7 @@ document.querySelectorAll('.hm-toggle').forEach(btn => {
     yr = y;
     rebuildSpokes(y);
     updateButtons(y);
+    showHover(null);
     next.style.display = '';
     next.style.opacity = '0';
     void next.getBoundingClientRect();   // force reflow so the transition replays

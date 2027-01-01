@@ -321,6 +321,11 @@ says not to *inherit* for new pieces, not a mandate to refactor the existing one
 
 Art view order: **Year Clock &middot; Woven Weeks &middot; Constellation**.
 
+**Full screen (2027-01-01).** Every piece has a full screen button, shared with the Strava page
+through `nerd_common/art_fullscreen.py`. Woven Weeks and Constellation put it in the card's title row
+(`afs-above`) because their marks reach the corner. The Year Clock carries a second copy of its color
+toggle for full screen, and there a touch drag scrubs the year; inline, a touch still scrolls the page.
+
 Both new pieces follow the `art_year.py` packaging pattern rather than the Year Clock's: one
 self-contained fragment carrying its own `<style>`, markup and `<script>`, in its own module beside
 `year_clock.py`. Neither is a Plotly figure, so `tidy_dark()` / `fig_html()` do not apply and

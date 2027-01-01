@@ -23,6 +23,8 @@ from dashboard.components import (
 from dashboard.data import map_type, maybe_float
 from dashboard.stats import compute_pr_cards
 from dashboard.theme import fig_html
+from nerd_common.art_fullscreen import ASSETS as ART_FULLSCREEN
+
 from dashboard.art_constellation import art_constellation_html
 from dashboard.art_weave import art_weave_html
 from dashboard.year_clock import year_clock_html
@@ -310,6 +312,7 @@ def section_art(rows):
         <div class="eyebrow">DASHBOARD</div>
         <h1>Art</h1>
       </div>
+      {ART_FULLSCREEN}
       {year_clock_html(rows)}
       <div class="card">
         <div class="card-title">Woven Weeks</div>

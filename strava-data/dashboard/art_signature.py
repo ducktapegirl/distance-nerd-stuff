@@ -30,6 +30,7 @@ Every id and class is prefixed `sg-`; theme is pure cascade.
 import json
 from collections import defaultdict
 
+from nerd_common.art_fullscreen import stage
 from nerd_common.geometry import path, set_streams_dir, simplify, thin, track
 
 from .art_year import prepare
@@ -207,12 +208,12 @@ def art_signature_html(rows):
 
     return (
         "<style>%s</style>" % _css()
-        + '<svg id="sg-svg" viewBox="0 0 %d %d" role="img" '
+        + stage("Signature Route", '<svg id="sg-svg" viewBox="0 0 %d %d" role="img" '
           'aria-label="The most-repeated loop in the record, across every '
           'sport, drawn solid with every other repeat of the same loop '
-          'ghosted behind it on a shared scale.">%s</svg>' % (S, S, "".join(layers))
-        + '<div class="sg-bar" id="sg-pick">%s</div>' % "".join(buttons)
-        + '<p id="sg-readout"></p>'
+          'ghosted behind it on a shared scale.">%s</svg>' % (S, S, "".join(layers)),
+          '<div class="sg-bar" id="sg-pick">%s</div>' % "".join(buttons)
+          + '<p id="sg-readout" class="afs-read"></p>')
         + '<script id="sg-data" type="application/json">%s</script>' % blob
         + "<script>%s</script>" % SG_JS
     )

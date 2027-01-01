@@ -371,6 +371,21 @@ def check_art_theme_vars(rows, html):
 # Runner
 # ---------------------------------------------------------------------------
 
+def check_art_full_screen(rows, html):
+    """Every Art piece is wrapped in a full-screen stage, and the shared
+    CSS/JS (nerd_common.art_fullscreen) is on the page exactly once -- a second
+    copy would bind the click handler twice, opening and closing in one click."""
+    bad = [i for i in ("art-svg", "co-svg", "sg-svg", "tg-svg")
+           if not re.search(r'<div class="afs-stage[^>]*>\s*<div class="afs-frame">\s*'
+                            r'<svg id="%s"' % i, html)]
+    if bad:
+        return False, "not in a full-screen stage: %s" % ", ".join(bad)
+    n = html.count("new CustomEvent('afs-change')")
+    if n != 1:
+        return False, "full-screen script on the page %d times, expected 1" % n
+    return True, "all pieces wrapped, shared script present once"
+
+
 def check_new_art_theme_vars(rows, html):
     """
     The same both-themes guard as check_art_theme_vars, for the three pieces
@@ -743,6 +758,7 @@ CHECKS = [
     ("Places Hero -- Trip Data", check_places_superlatives_still_true),
     ("Art -- Theme",             check_art_theme_vars),
     ("Art -- Theme",             check_new_art_theme_vars),
+    ("Art -- Theme",             check_art_full_screen),
     ("Segments -- Exclusions",   check_excluded_segments_absent),
     ("Overview -- Calendar",     check_calendar_record_marks),
     ("Segments -- Top 20",       check_segment_prs_top20),

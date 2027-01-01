@@ -19,6 +19,7 @@ Every id and class is prefixed `co-`; theme is pure cascade. See
 
 import json
 
+from nerd_common.art_fullscreen import stage
 from nerd_common.geometry import altitude, set_streams_dir
 from nerd_common.sports import sport_name
 
@@ -84,6 +85,11 @@ _CO_CSS_BODY = """
 }
 .co-tip.co-tip-show { opacity:1; }
 .co-tip b { color:var(--text-primary,#e2e8f0); font-weight:600; }
+/* Full screen has no room around the plot for a floating tooltip (and it lives
+   on <body>, outside the stage), so the same line goes to a readout instead. */
+.co-read { text-align:center; min-height:5.6em; margin:16px 0 0; font-size:13px;
+  line-height:1.4; color:var(--text-secondary,#94a3b8); }
+.co-read b { color:var(--text-primary,#e2e8f0); font-weight:600; }
 @media (max-width:640px) {
   .co-tip { top:auto !important; left:12px !important; right:12px !important;
     bottom:12px !important; max-width:none !important; width:auto; }
@@ -176,12 +182,14 @@ def art_contour_html(rows):
 
     return (
         "<style>%s</style>" % _css()
-        + '<svg id="co-svg" viewBox="0 0 %d %d" role="img" '
+        + stage("Contour Field", '<svg id="co-svg" viewBox="0 0 %d %d" role="img" '
           'aria-label="The elevation profile of every one of %d recorded '
           'activities, stacked as ridgelines with the nearer row hiding the '
           'one behind.">%s%s</svg>'
-          % (W, H, len(have), "".join(layers), hi)
-        + '<div class="co-bar" id="co-sort">%s</div>' % buttons
+          % (W, H, len(have), "".join(layers), hi),
+          '<div class="co-bar" id="co-sort">%s</div>' % buttons
+          + '<p class="co-read afs-read afs-only" id="co-read"></p>',
+          cls="afs-fill", style="--afs-bg:var(--co-bg)")
         + '<script id="co-data" type="application/json">%s</script>' % blob
         + "<script>%s</script>" % CO_JS
     )
@@ -211,6 +219,17 @@ CO_JS = r"""
   tip.setAttribute('role', 'status');
   tip.setAttribute('aria-live', 'polite');
   document.body.appendChild(tip);
+  // Full screen: a ridge is a profile normalized to one width, so it has no true
+  // proportions to protect, and keeping this tall frame would leave most of a
+  // wide screen empty. Stretch to fill; toUser() already scales x and y apart.
+  var stage = svg.closest('.afs-stage'), read = document.getElementById('co-read');
+  var idle = 'Point at a ridge, or drag down the field, to see its day.';
+  function isFull() { return stage.classList.contains('afs-full'); }
+  stage.addEventListener('afs-change', function () {
+    if (isFull()) svg.setAttribute('preserveAspectRatio', 'none');
+    else svg.removeAttribute('preserveAspectRatio');
+    show(null);
+  });
   function isMobile() { return window.matchMedia('(max-width:640px)').matches; }
 
   function positionTip(clientX, clientY) {
@@ -278,6 +297,7 @@ CO_JS = r"""
     if (slot == null) {
       hi.setAttribute('opacity', '0');
       tip.classList.remove('co-tip-show');
+      read.textContent = idle;
       return;
     }
     var y = placed[slot][0], m = D.marks[placed[slot][1]];
@@ -290,6 +310,7 @@ CO_JS = r"""
     tip.innerHTML = '<b>' + m[0] + '</b> · ' + m[1] + ' · ' +
                     m[2].toLocaleString() + ' ft climbed · ' +
                     m[3].toFixed(1) + ' mi · ' + m[4];
+    if (isFull()) { read.innerHTML = tip.innerHTML; return; }
     tip.classList.add('co-tip-show');
     positionTip(clientX, clientY);
   }
