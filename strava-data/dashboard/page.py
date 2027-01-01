@@ -537,7 +537,7 @@ def _assemble_html(*, date_range, stats_html, nav_links, theme_buttons, js,
   <div class="card">
     <div class="card-title">Years in Motion</div>
     {art_html}
-    <p class="plot-caption">Every activity of a calendar year in one figure. Around the ring, one spoke per activity placed at its exact day &mdash; length is distance, thickness is duration, color is the sport family. Activities with no distance recorded (gym, climbing) sit as short ticks just inside the ring rather than vanishing. Behind it, every GPS track of that year drawn from a shared origin and rotated to its day of year: the dense knot is home, and the long limbs are trips. Point at a spoke to light its route in the ground layer, drag to scrub through the year, and use the legend to filter by sport. Years marked with a dot are partial.</p>
+    <p class="plot-caption">Every activity of a calendar year in one figure. Around the ring, one spoke per activity placed at its exact day &mdash; length is distance, thickness is duration, color is the sport family. Activities with no distance recorded (gym, climbing) sit as short ticks just inside the ring rather than vanishing. Behind it, every GPS track of that year drawn from a shared origin with north up: the dense knot is home, and the long limbs are trips. Point at a spoke to light its route in the ground layer, drag to scrub through the year, and use the legend to filter by sport. Years marked with a dot are partial.</p>
   </div>
   <div class="card">
     <div class="card-title">Contour Field</div>
